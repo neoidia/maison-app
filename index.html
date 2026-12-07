@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Maison</title>
+<meta name="claude:search" content="Mini-app Telegram de pilotage de la maison, pensée pour le téléphone. Elle affiche la couleur Tempo du jour et du lendemain, la consommation et le coût de la journée, la production solaire, puis la température de chaque pièce avec des boutons pour chauffer, et la salle de bain avec la VMC. Ressemble à une application domotique native, aux couleurs de Telegram.">
+<script src="https://telegram.org/js/telegram-web-app.js" async></script>
+<style>
+/* VOICE: app domotique sobre, lisible d'un coup d'oeil, ton de Telegram.
+   IDEA: le compteur et la facture Tempo : la couleur du jour colore l'en-tête.
+   PICTURE: bandeau Tempo plein, puis le flux soleil / réseau / maison en chiffres.
+   COLOUR and TYPE: fond et texte du thème Telegram, bleu, blanc, rouge Tempo en aplats ; police système.
+   LAYOUT: une colonne de cartes, gros chiffres, boutons de 44 px, pensée pour 360 à 480 px. */
+:root{color-scheme:light dark;
+--bg:var(--tg-theme-secondary-bg-color,light-dark(#eef1f5,#0f1115));
+--card:var(--tg-theme-bg-color,light-dark(#ffffff,#1b1e24));
+--ink:var(--tg-theme-text-color,light-dark(#14171c,#eceff3));
+--hint:var(--tg-theme-hint-color,light-dark(#6b7280,#9097a3));
+--btn:var(--tg-theme-button-color,#2f80ed);--btnt:var(--tg-theme-button-text-color,#fff);
+--line:light-dark(#e3e7ed,#2a2e36);
+--bleu:#1f5fd1;--blanc:#e9edf3;--rouge:#d22b3b;--sun:#f2a516;--hot:#e8602c;--cold:#3c8dde}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:clip}
+main{max-width:520px;margin:0 auto;padding:12px 12px 90px;display:grid;gap:12px}
+.card{background:var(--card);border-radius:16px;padding:16px}
+h2{font-size:15px;font-weight:600;color:var(--hint);margin:0 0 10px}
+.num{font-variant-numeric:tabular-nums;white-space:nowrap}
+button{font:inherit;min-height:44px;border-radius:12px;border:0;cursor:pointer}
+button:focus-visible{outline:3px solid var(--btn);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+
+<style>
+.top{display:flex;justify-content:space-between;align-items:center;padding:2px 4px}
+.top b{font-size:20px}.top span{color:var(--hint);font-size:14px}
+.refresh{background:var(--card);color:var(--ink);padding:0 14px;font-size:14px}
+.demo{font-size:13px;color:var(--hint);padding:0 4px;margin:-4px 0 0}
+</style>
+<div class="top"><div><b>Maison</b><br><span id="stamp">Relevé de –</span></div><button class="refresh" id="maj" aria-label="Actualiser les valeurs">↻ Actualiser</button></div>
+<p class="demo" id="demo" hidden>Aperçu hors Telegram : valeurs réelles du 7 décembre à 21h31, boutons en démonstration.</p>
+
+<style>
+.tempo{border-radius:18px;padding:18px 18px 16px;color:#fff;display:grid;gap:6px}
+.tempo[data-c=W]{color:#14171c}
+.tempo .lbl{font-size:14px;opacity:.85}
+.tempo .col{font-size:40px;font-weight:800;line-height:1.05;letter-spacing:-.5px}
+.tempo .sub{font-size:16px}
+.tempo .row{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}
+.chip{display:inline-flex;align-items:center;gap:6px;padding:6px 10px;border-radius:999px;font-size:14px;background:rgba(255,255,255,.22)}
+.tempo[data-c=W] .chip{background:rgba(20,23,28,.08)}
+.dot{width:12px;height:12px;border-radius:50%;border:1px solid rgba(0,0,0,.15)}
+</style>
+<section class="tempo" id="tempo" aria-label="Couleur Tempo">
+  <div class="lbl">Aujourd'hui</div>
+  <div class="col" id="tcol">–</div>
+  <div class="sub" id="tsub">–</div>
+  <div class="row"><span class="chip">Demain <span class="dot" id="tdot"></span> <b id="tdem">–</b></span></div>
+</section>
+
+<style>
+.cost{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:12px;align-items:end}
+.big{font-size:44px;font-weight:800;line-height:1;letter-spacing:-1px}
+.big small{font-size:20px;font-weight:700}
+.kv{display:grid;gap:4px;font-size:15px}.kv span{color:var(--hint)}
+.flow{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:14px}
+.f{border-radius:12px;padding:10px;background:var(--bg);text-align:center}
+.f .w{font-size:22px;font-weight:700}.f .t{font-size:13px;color:var(--hint)}
+.f.s .w{color:var(--sun)}.f.g .w{color:var(--btn)}
+.now{margin-top:10px;font-size:14px;color:var(--hint)}
+</style>
+<section class="card" aria-label="Énergie">
+  <h2>Énergie aujourd'hui</h2>
+  <div class="cost">
+    <div><div class="big num" id="eur">–</div><div style="color:var(--hint);font-size:14px">coût du réseau</div></div>
+    <div class="kv"><div><span>Réseau</span> <b class="num" id="kwh">–</b></div><div><span>Solaire</span> <b class="num" id="sol">–</b></div></div>
+  </div>
+  <div class="flow">
+    <div class="f s"><div class="w num" id="ps">–</div><div class="t">☀ Panneaux</div></div>
+    <div class="f g"><div class="w num" id="pg">–</div><div class="t">Réseau</div></div>
+    <div class="f"><div class="w num" id="ph">–</div><div class="t">Maison</div></div>
+  </div>
+  <div class="now" id="now">–</div>
+</section>
+
+<style>
+.rooms{display:grid;gap:2px}
+.room{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 12px;align-items:center;padding:12px 0;border-top:1px solid var(--line)}
+.room:first-child{border-top:0;padding-top:0}
+.rn{font-size:17px;font-weight:600}.rs{font-size:13px;color:var(--hint)}
+.rt{font-size:28px;font-weight:700;text-align:right}
+.rt.c{color:var(--cold)}.rt.w{color:var(--hot)}
+.acts{grid-column:1/-1;display:flex;gap:8px}
+.acts button{flex:1;background:var(--bg);color:var(--ink);font-size:15px}
+.acts button.on{background:var(--btn);color:var(--btnt)}
+.ext{font-size:14px;color:var(--hint);margin-top:10px}
+</style>
+<section class="card" aria-label="Chauffage">
+  <h2>Chauffage par pièce</h2>
+  <div class="rooms" id="rooms"></div>
+  <div class="ext" id="ext">–</div>
+</section>
+
+<style>
+.sdb{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;align-items:center}
+.wide{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:12px}
+.wide button{background:var(--btn);color:var(--btnt);font-weight:600}
+.wide button.alt{background:var(--bg);color:var(--ink);font-weight:500}
+.state{font-size:14px;color:var(--hint);margin-top:8px}
+</style>
+<section class="card" aria-label="Salle de bain">
+  <h2>Salle de bain</h2>
+  <div class="sdb"><div><div class="rn">Température</div><div class="rs" id="sdbs">–</div></div><div class="rt num" id="sdbt">–</div></div>
+  <div class="wide">
+    <button id="douche">🚿 Douche</button>
+    <button class="alt" id="vmc">VMC –</button>
+  </div>
+  <div class="state" id="ecs">–</div>
+</section>
+
+<style>
+.toast{position:fixed;left:50%;bottom:20px;transform:translate(-50%,20px);opacity:0;background:var(--ink);color:var(--card);padding:12px 16px;border-radius:12px;font-size:15px;max-width:calc(100% - 32px);transition:.25s;pointer-events:none;z-index:9}
+.toast.v{opacity:1;transform:translate(-50%,0)}
+.foot{font-size:13px;color:var(--hint);text-align:center;padding:4px 12px}
+</style>
+<p class="foot">Les commandes passent par ton bot Telegram, sans ouvrir Home Assistant sur Internet.</p>
+<div class="toast" id="toast" role="status"></div>
+
+</main>
+<script>
+{
+// Nom du bot Telegram (sans @). Hors de Telegram, la page reste en mode démonstration.
+const BOT = (new URLSearchParams(location.search).get('bot') || 'SaintClarBOT').replace(/[^A-Za-z0-9_]/g, '');
+// Exemple réel : relevé du 07/12/2026 à 21h31.
+const DEMO = 'v1_2131_253_0_227_1098_9_R_R_0_7295_58_164g_145o_158o_126o_no_1_0_159_0';
+
+const $ = id => document.getElementById(id);
+const tg = window.Telegram && window.Telegram.WebApp;
+const fr = (n, d = 1) => n.toLocaleString('fr-FR', {minimumFractionDigits: d, maximumFractionDigits: d});
+const TEMPO = {B: ['Bleu', '#1f5fd1'], W: ['Blanc', '#e9edf3'], R: ['Rouge', '#d22b3b'], U: ['Inconnue', '#8a8f98']};
+const ROOMS = [['sej', 'Cuisine et séjour'], ['ch1', 'Chambre 1'], ['ch2', 'Chambre 2'], ['ch3', 'Chambre 3'], ['bur', 'Bureau']];
+const ETAT = {o: 'éteint', g: 'hors-gel', p: 'en marche (programme)', d: 'chauffe à la demande', u: 'indisponible'};
+
+function param() {
+  let p = '';
+  try { p = (tg && tg.initDataUnsafe && tg.initDataUnsafe.start_param) || new URLSearchParams(location.search).get('tgWebAppStartParam') || ''; } catch (e) {}
+  return p.startsWith('v1_') ? p : '';
+}
+
+function decode(s) {
+  const f = s.split('_');
+  const room = x => ({t: x[0] === 'n' ? null : parseInt(x, 10) / 10, s: x.slice(-1)});
+  return {
+    hhmm: f[1], grid: +f[2], solar: +f[3], kwh: +f[4] / 10, eur: +f[5] / 100, solkwh: +f[6] / 10,
+    today: f[7], tomorrow: f[8], hc: f[9] === '1', price: +f[10] / 10000, ext: +f[11] / 10,
+    rooms: f.slice(12, 17).map(room), vmc: f[17] === '1', boost: f[18] === '1', sdb: +f[19] / 10, ecs: f[20] === '1'
+  };
+}
+
+let toastT;
+function toast(msg) {
+  const t = $('toast'); t.textContent = msg; t.classList.add('v');
+  clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('v'), 2600);
+}
+
+function send(cmd, label) {
+  if (tg && tg.initData && BOT) {
+    try { tg.HapticFeedback && tg.HapticFeedback.impactOccurred('light'); } catch (e) {}
+    tg.openTelegramLink('https://t.me/' + BOT + '?start=' + cmd);
+  } else {
+    toast('Démo : « ' + label + ' » serait envoyé au bot.');
+  }
+}
+
+function render(d) {
+  const [nom, couleur] = TEMPO[d.today] || TEMPO.U;
+  const [nomD, couleurD] = TEMPO[d.tomorrow] || TEMPO.U;
+  $('stamp').textContent = 'Relevé de ' + d.hhmm.slice(0, 2) + 'h' + d.hhmm.slice(2);
+  const tp = $('tempo'); tp.style.background = couleur; tp.dataset.c = d.today;
+  $('tcol').textContent = nom;
+  $('tsub').textContent = 'Heures ' + (d.hc ? 'creuses' : 'pleines') + ' · ' + fr(d.price, 2) + ' €/kWh';
+  $('tdot').style.background = couleurD; $('tdem').textContent = nomD;
+
+  $('eur').innerHTML = '';
+  $('eur').append(fr(d.eur, 2).replace(/,\d+$/, ''));
+  const c = document.createElement('small'); c.textContent = ',' + fr(d.eur, 2).split(',')[1] + ' €'; $('eur').append(c);
+  $('kwh').textContent = fr(d.kwh) + ' kWh';
+  $('sol').textContent = fr(d.solkwh) + ' kWh';
+  const maison = d.grid + d.solar;
+  $('ps').textContent = d.solar + ' W';
+  $('pg').textContent = (d.grid < 0 ? '↑ ' + -d.grid : d.grid) + ' W';
+  $('ph').textContent = maison + ' W';
+  $('now').textContent = d.grid > 0
+    ? 'En ce moment : environ ' + fr(d.grid / 1000 * d.price, 2) + ' € par heure.'
+    : 'En ce moment : la maison renvoie ' + (-d.grid) + ' W au réseau.';
+
+  $('rooms').innerHTML = ROOMS.map(([k, n], i) => {
+    const r = d.rooms[i];
+    const t = r.t === null ? '–' : fr(r.t) + ' °C';
+    const cls = r.t === null ? '' : r.t < 17 ? ' c' : r.t >= 19 ? ' w' : '';
+    const dem = r.s === 'd';
+    return '<div class="room"><div><div class="rn">' + n + '</div><div class="rs">' + ETAT[r.s] + '</div></div>'
+      + '<div class="rt num' + cls + '">' + t + '</div>'
+      + '<div class="acts"><button data-c="a_' + k + '_h1" data-l="Chauffer ' + n + ' 1 h">1 h</button>'
+      + '<button data-c="a_' + k + '_h2" data-l="Chauffer ' + n + ' 2 h">2 h</button>'
+      + '<button class="' + (dem ? 'on' : '') + '" data-c="a_' + k + '_stop" data-l="Arrêter ' + n + '"' + (dem ? '' : ' disabled style="opacity:.45"') + '>Arrêter</button></div></div>';
+  }).join('');
+  $('ext').textContent = 'Dehors : ' + fr(d.ext) + ' °C';
+
+  $('sdbt').textContent = fr(d.sdb) + ' °C';
+  $('sdbt').className = 'rt num' + (d.sdb < 17 ? ' c' : '');
+  $('sdbs').textContent = d.boost ? 'Sèche-serviette en boost' : 'Sèche-serviette au repos';
+  $('vmc').textContent = 'VMC ' + (d.vmc ? 'en marche' : 'arrêtée');
+  $('vmc').dataset.c = d.vmc ? 'a_vmc_off' : 'a_vmc_on';
+  $('vmc').dataset.l = d.vmc ? 'Arrêter la VMC' : 'Remettre la VMC';
+  $('ecs').textContent = 'Chauffe-eau : ' + (d.ecs ? 'en chauffe' : 'à l\'arrêt');
+}
+
+const p = param();
+$('demo').hidden = !!p;
+render(decode(p || DEMO));
+
+$('douche').dataset.c = 'a_douche'; $('douche').dataset.l = 'Préparer la douche';
+$('maj').dataset.c = 'a_maj'; $('maj').dataset.l = 'Actualiser';
+document.addEventListener('click', e => {
+  const b = e.target.closest('button[data-c]');
+  if (b && !b.disabled) send(b.dataset.c, b.dataset.l);
+});
+
+if (tg) { try { tg.ready(); tg.expand(); } catch (e) {} }
+}
+</script>
+</body>
+</html>
