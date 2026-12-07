@@ -4,246 +4,694 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Maison</title>
-<meta name="claude:search" content="Mini-app Telegram de pilotage de la maison, pensée pour le téléphone. Elle affiche la couleur Tempo du jour et du lendemain, la consommation et le coût de la journée, la production solaire, puis la température de chaque pièce avec des boutons pour chauffer, et la salle de bain avec la VMC. Ressemble à une application domotique native, aux couleurs de Telegram.">
+<meta name="claude:search" content="Mini-app Telegram de pilotage de la maison, pensée pour le téléphone. Quatre onglets : accueil avec la couleur Tempo et la puissance du moment, énergie avec le coût, la consommation heure par heure et les gains solaires, chauffage pièce par pièce avec une température et une durée à choisir, et courbes de température à sélectionner. Ressemble à une application domotique native, avec une barre d'onglets en bas et des fiches qui glissent depuis le bas.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;700&family=Figtree:wght@400;500;600;700&display=swap" rel="stylesheet">
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <style>
-/* VOICE: app domotique sobre, lisible d'un coup d'oeil, ton de Telegram.
-   IDEA: le compteur et la facture Tempo : la couleur du jour colore l'en-tête.
-   PICTURE: bandeau Tempo plein, puis le flux soleil / réseau / maison en chiffres.
-   COLOUR and TYPE: fond et texte du thème Telegram, bleu, blanc, rouge Tempo en aplats ; police système.
-   LAYOUT: une colonne de cartes, gros chiffres, boutons de 44 px, pensée pour 360 à 480 px. */
+/* Plan : une app de poche. La couleur Tempo du jour teinte le bandeau d'accueil, tout le reste est calme.
+   Chiffres en Bricolage Grotesque, texte en Figtree. Une colonne, cartes arrondies, onglets en bas, fiches depuis le bas. */
 :root{color-scheme:light dark;
---bg:var(--tg-theme-secondary-bg-color,light-dark(#eef1f5,#0f1115));
---card:var(--tg-theme-bg-color,light-dark(#ffffff,#1b1e24));
---ink:var(--tg-theme-text-color,light-dark(#14171c,#eceff3));
---hint:var(--tg-theme-hint-color,light-dark(#6b7280,#9097a3));
---btn:var(--tg-theme-button-color,#2f80ed);--btnt:var(--tg-theme-button-text-color,#fff);
---line:light-dark(#e3e7ed,#2a2e36);
---bleu:#1f5fd1;--blanc:#e9edf3;--rouge:#d22b3b;--sun:#f2a516;--hot:#e8602c;--cold:#3c8dde}
-:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
-*{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:clip}
-main{max-width:520px;margin:0 auto;padding:12px 12px 90px;display:grid;gap:12px}
-.card{background:var(--card);border-radius:16px;padding:16px}
-h2{font-size:15px;font-weight:600;color:var(--hint);margin:0 0 10px}
-.num{font-variant-numeric:tabular-nums;white-space:nowrap}
-button{font:inherit;min-height:44px;border-radius:12px;border:0;cursor:pointer}
-button:focus-visible{outline:3px solid var(--btn);outline-offset:2px}
+--bg:var(--tg-theme-secondary-bg-color,light-dark(#edf0f4,#0d1013));
+--card:var(--tg-theme-section-bg-color,var(--tg-theme-bg-color,light-dark(#ffffff,#181c21)));
+--ink:var(--tg-theme-text-color,light-dark(#11151a,#eef1f4));
+--hint:var(--tg-theme-hint-color,light-dark(#657080,#8f98a5));
+--line:light-dark(#e1e5eb,#2b3139);--soft:light-dark(#f1f3f7,#21262d);
+--accent:var(--tg-theme-button-color,light-dark(#1f6fe0,#4a94f5));--on-accent:var(--tg-theme-button-text-color,#fff);
+--sun:#f0a20c;--net:light-dark(#4a586c,#9aa6b6);--good:light-dark(#168a55,#3ac483);--hot:#e4572b;--cold:light-dark(#2a7fd6,#5aa7ee);
+--bleu:#1f5fd1;--blanc:light-dark(#cfd7e3,#e6ebf2);--rouge:#d22b3b;
+--disp:"Bricolage Grotesque",ui-sans-serif,system-ui,sans-serif;
+--body:"Figtree",ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+:root[data-theme="light"]{color-scheme:light}
+:root[data-theme="dark"]{color-scheme:dark}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:15px/1.4 var(--body);-webkit-text-size-adjust:100%;-webkit-tap-highlight-color:transparent}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+[hidden]{display:none!important}
+.num{font-family:var(--disp);font-variant-numeric:tabular-nums;font-weight:700}
+.app{max-width:480px;margin:0 auto;padding:14px 16px 96px;display:grid;gap:12px}
+.view{display:grid;gap:12px}
+.card{background:var(--card);border-radius:18px;padding:14px;display:grid;gap:10px;min-width:0}
+.card>h2{margin:0;font:600 12px var(--body);letter-spacing:.06em;text-transform:uppercase;color:var(--hint)}
+.hint{color:var(--hint);font-size:13px;margin:0}
+.rowb{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.seg{display:inline-grid;grid-auto-flow:column;background:var(--soft);border-radius:10px;padding:3px;gap:2px}
+.seg button{border:0;background:none;padding:6px 11px;border-radius:8px;font-weight:600;font-size:13px;color:var(--hint)}
+.seg button[aria-pressed="true"]{background:var(--card);color:var(--ink);box-shadow:0 1px 2px rgb(0 0 0/.14)}
+svg.chart{display:block;width:100%;height:auto;touch-action:pan-y;user-select:none;-webkit-user-select:none}
+svg.chart *{pointer-events:none}
+.ax{font:500 10px var(--body);fill:var(--hint)}
+.gl{stroke:var(--line);stroke-width:1}
+.gd{stroke:var(--hint);stroke-width:1;stroke-dasharray:3 3}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
 <body>
-<main>
+<div class="app">
 
 <style>
-.top{display:flex;justify-content:space-between;align-items:center;padding:2px 4px}
-.top b{font-size:20px}.top span{color:var(--hint);font-size:14px}
-.refresh{background:var(--card);color:var(--ink);padding:0 14px;font-size:14px}
-.demo{font-size:13px;color:var(--hint);padding:0 4px;margin:-4px 0 0}
+.top{display:flex;justify-content:space-between;align-items:center}
+.top h1{margin:0;font:700 24px var(--disp);letter-spacing:-.01em}
+.top p{margin:0;font-size:13px;color:var(--hint)}
+.icon-b{border:0;background:var(--card);width:40px;height:40px;border-radius:12px;display:grid;place-items:center}
+.icon-b svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.demo{margin:0;font-size:12.5px;color:var(--hint);border:1px dashed var(--line);border-radius:12px;padding:8px 10px}
 </style>
-<div class="top"><div><b>Maison</b><br><span id="stamp">Relevé de –</span></div><button class="refresh" id="maj" aria-label="Actualiser les valeurs">↻ Actualiser</button></div>
-<p class="demo" id="demo" hidden>Aperçu hors Telegram : valeurs réelles du 7 décembre à 21h31, boutons en démonstration.</p>
+<header class="top">
+  <div><h1>Maison</h1><p id="stamp">Relevé</p></div>
+  <button class="icon-b" data-act="maj" data-l="Actualiser les valeurs" aria-label="Actualiser"><svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.6-5.9"/><path d="M20 4v5h-5"/></svg></button>
+</header>
+<p class="demo" id="note" hidden></p>
 
+<!-- ============ ACCUEIL ============ -->
 <style>
-.tempo{border-radius:18px;padding:18px 18px 16px;color:#fff;display:grid;gap:6px}
-.tempo[data-c=W]{color:#14171c}
-.tempo .lbl{font-size:14px;opacity:.85}
-.tempo .col{font-size:40px;font-weight:800;line-height:1.05;letter-spacing:-.5px}
-.tempo .sub{font-size:16px}
-.tempo .row{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}
-.chip{display:inline-flex;align-items:center;gap:6px;padding:6px 10px;border-radius:999px;font-size:14px;background:rgba(255,255,255,.22)}
-.tempo[data-c=W] .chip{background:rgba(20,23,28,.08)}
-.dot{width:12px;height:12px;border-radius:50%;border:1px solid rgba(0,0,0,.15)}
+.tempo{border-radius:18px;padding:16px;color:#fff;display:grid;gap:4px;background:var(--tc)}
+.tempo[data-c="W"]{color:#11151a}
+.tempo .k{font-size:12px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;opacity:.85}
+.tempo .v{font:700 30px/1.05 var(--disp)}
+.tempo .s{font-size:14px;opacity:.95}
+.tempo .foot{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-top:8px;padding-top:10px;border-top:1px solid rgb(255 255 255/.28);font-size:13.5px}
+.tempo[data-c="W"] .foot{border-top-color:rgb(0 0 0/.15)}
+.tempo .dot{display:inline-block;width:10px;height:10px;border-radius:50%;border:1.5px solid currentColor;vertical-align:-1px;margin-right:5px}
+.flow text.fv{font:700 15px var(--disp);fill:var(--ink)}
+.flow text.fl{font:500 11px var(--body);fill:var(--hint)}
+.flow .ln{stroke:var(--line);stroke-width:3;stroke-linecap:round}
+.flow .mv{stroke-width:3;stroke-linecap:round;stroke-dasharray:2 10;animation:flow 1s linear infinite}
+.flow .mv.rev{animation-direction:reverse}
+@keyframes flow{to{stroke-dashoffset:-12}}
+.tiles{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.tile{border:0;text-align:left;background:var(--card);border-radius:16px;padding:12px 14px;display:grid;gap:2px}
+.tile .k{font-size:12.5px;color:var(--hint);font-weight:500}
+.tile .v{font:700 22px/1.15 var(--disp)}
+.tile .v small{font:600 13px var(--body);color:var(--hint);margin-left:3px}
+.tile.good .v{color:var(--good)}
+.rgrid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
+.rt{border:0;background:var(--soft);border-radius:14px;padding:10px;text-align:left;display:grid;gap:2px;min-width:0}
+.rt .n{font-size:12px;color:var(--hint);font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rt .t{font:700 19px var(--disp)}
+.rt .e{font-size:11px;color:var(--hint);display:flex;align-items:center;gap:4px}
+.pip{width:7px;height:7px;border-radius:50%;background:var(--hint);flex:none}
+.pip.d,.pip.p{background:var(--hot)}.pip.g{background:var(--cold)}
+.cold{color:var(--cold)}.warm{color:var(--hot)}
+.quick{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.btn{border:0;border-radius:13px;padding:12px;font-weight:600;background:var(--soft)}
+.btn.primary{background:var(--accent);color:var(--on-accent)}
+.btn.ghost{background:none;border:1.5px solid var(--line)}
+.btn small{display:block;font-weight:500;font-size:12px;opacity:.8}
 </style>
-<section class="tempo" id="tempo" aria-label="Couleur Tempo">
-  <div class="lbl">Aujourd'hui</div>
-  <div class="col" id="tcol">–</div>
-  <div class="sub" id="tsub">–</div>
-  <div class="row"><span class="chip">Demain <span class="dot" id="tdot"></span> <b id="tdem">–</b></span></div>
-</section>
-
-<style>
-.cost{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:12px;align-items:end}
-.big{font-size:44px;font-weight:800;line-height:1;letter-spacing:-1px}
-.big small{font-size:20px;font-weight:700}
-.kv{display:grid;gap:4px;font-size:15px}.kv span{color:var(--hint)}
-.flow{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:14px}
-.f{border-radius:12px;padding:10px;background:var(--bg);text-align:center}
-.f .w{font-size:22px;font-weight:700}.f .t{font-size:13px;color:var(--hint)}
-.f.s .w{color:var(--sun)}.f.g .w{color:var(--btn)}
-.now{margin-top:10px;font-size:14px;color:var(--hint)}
-</style>
-<section class="card" aria-label="Énergie">
-  <h2>Énergie aujourd'hui</h2>
-  <div class="cost">
-    <div><div class="big num" id="eur">–</div><div style="color:var(--hint);font-size:14px">coût du réseau</div></div>
-    <div class="kv"><div><span>Réseau</span> <b class="num" id="kwh">–</b></div><div><span>Solaire</span> <b class="num" id="sol">–</b></div></div>
+<section class="view" id="v-accueil">
+  <div class="tempo" id="tempo">
+    <span class="k">Tempo aujourd'hui</span>
+    <span class="v" id="tcol">Jour rouge</span>
+    <span class="s" id="tsub">Heures creuses · 0,16 €/kWh</span>
+    <div class="foot"><span>Demain : <span class="dot" id="tdot"></span><b id="tdem">Rouge</b></span><span id="tleft">18 jours rouges restants</span></div>
   </div>
-  <div class="flow">
-    <div class="f s"><div class="w num" id="ps">–</div><div class="t">☀ Panneaux</div></div>
-    <div class="f g"><div class="w num" id="pg">–</div><div class="t">Réseau</div></div>
-    <div class="f"><div class="w num" id="ph">–</div><div class="t">Maison</div></div>
+  <div class="card">
+    <h2>En ce moment</h2>
+    <svg class="chart flow" id="flow" viewBox="0 0 320 104" role="img" aria-label="Puissance du solaire, de la maison et du réseau"></svg>
+    <p class="hint" id="nowtxt"></p>
   </div>
-  <div class="now" id="now">–</div>
-</section>
-
-<style>
-.rooms{display:grid;gap:2px}
-.room{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 12px;align-items:center;padding:12px 0;border-top:1px solid var(--line)}
-.room:first-child{border-top:0;padding-top:0}
-.rn{font-size:17px;font-weight:600}.rs{font-size:13px;color:var(--hint)}
-.rt{font-size:28px;font-weight:700;text-align:right}
-.rt.c{color:var(--cold)}.rt.w{color:var(--hot)}
-.acts{grid-column:1/-1;display:flex;gap:8px}
-.acts button{flex:1;background:var(--bg);color:var(--ink);font-size:15px}
-.acts button.on{background:var(--btn);color:var(--btnt)}
-.ext{font-size:14px;color:var(--hint);margin-top:10px}
-</style>
-<section class="card" aria-label="Chauffage">
-  <h2>Chauffage par pièce</h2>
-  <div class="rooms" id="rooms"></div>
-  <div class="ext" id="ext">–</div>
-</section>
-
-<style>
-.sdb{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;align-items:center}
-.wide{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:12px}
-.wide button{background:var(--btn);color:var(--btnt);font-weight:600}
-.wide button.alt{background:var(--bg);color:var(--ink);font-weight:500}
-.state{font-size:14px;color:var(--hint);margin-top:8px}
-</style>
-<section class="card" aria-label="Salle de bain">
-  <h2>Salle de bain</h2>
-  <div class="sdb"><div><div class="rn">Température</div><div class="rs" id="sdbs">–</div></div><div class="rt num" id="sdbt">–</div></div>
-  <div class="wide">
-    <button id="douche">🚿 Douche</button>
-    <button class="alt" id="vmc">VMC –</button>
+  <div class="tiles">
+    <button class="tile" data-go="energie"><span class="k">Coût aujourd'hui</span><span class="v" id="h-eur"></span></button>
+    <button class="tile good" data-go="energie"><span class="k">Économisé grâce au solaire</span><span class="v" id="h-eco"></span></button>
+    <button class="tile" data-go="energie"><span class="k">Pris au réseau</span><span class="v" id="h-kwh"></span></button>
+    <button class="tile" data-go="energie"><span class="k">Produit par les panneaux</span><span class="v" id="h-sol"></span></button>
   </div>
-  <div class="state" id="ecs">–</div>
+  <div class="card">
+    <div class="rowb"><h2 style="margin:0;font:600 12px var(--body);letter-spacing:.06em;text-transform:uppercase;color:var(--hint)">Pièces</h2><span class="hint" id="h-ext"></span></div>
+    <div class="rgrid" id="h-rooms"></div>
+    <div class="quick">
+      <button class="btn" data-act="douche" data-l="Préparer la douche">Préparer la douche<small>salle de bain</small></button>
+      <button class="btn" id="h-vmc" data-act="vmc"></button>
+    </div>
+  </div>
 </section>
 
+<!-- ============ ÉNERGIE ============ -->
 <style>
-.toast{position:fixed;left:50%;bottom:20px;transform:translate(-50%,20px);opacity:0;background:var(--ink);color:var(--card);padding:12px 16px;border-radius:12px;font-size:15px;max-width:calc(100% - 32px);transition:.25s;pointer-events:none;z-index:9}
-.toast.v{opacity:1;transform:translate(-50%,0)}
-.foot{font-size:13px;color:var(--hint);text-align:center;padding:4px 12px}
+.readout{font-size:13.5px;min-height:38px;margin:0}
+.readout b{font-weight:700}
+.legend{display:flex;gap:12px;flex-wrap:wrap;font-size:12px;color:var(--hint)}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+.split{display:flex;height:14px;border-radius:7px;overflow:hidden;background:var(--soft)}
+.split span{display:block}
+.urow{display:grid;grid-template-columns:auto 1fr auto auto;gap:8px;align-items:center;border:0;background:none;padding:8px 0;text-align:left;width:100%;border-top:1px solid var(--line)}
+.urow:first-child{border-top:0}
+.urow i{width:10px;height:10px;border-radius:3px}
+.urow .q{font-weight:700;font-family:var(--disp);font-variant-numeric:tabular-nums}
+.urow .p{color:var(--hint);font-size:13px;width:38px;text-align:right}
+.urow .chev{color:var(--hint)}
+.gain-big{font:700 34px/1 var(--disp);color:var(--good)}
+.grow{display:grid;grid-template-columns:1fr auto;gap:2px 10px;padding:9px 0;border-top:1px solid var(--line)}
+.grow .t{font-weight:600}.grow .d{grid-column:1;color:var(--hint);font-size:13px}
+.grow .m{grid-row:1/3;grid-column:2;align-self:center;font:700 18px var(--disp);font-variant-numeric:tabular-nums}
 </style>
-<p class="foot">Les commandes passent par ton bot Telegram, sans ouvrir Home Assistant sur Internet.</p>
-<div class="toast" id="toast" role="status"></div>
+<section class="view" id="v-energie" hidden>
+  <div class="rowb">
+    <div class="seg" id="e-per" role="group" aria-label="Période"><button data-v="day" aria-pressed="true">Aujourd'hui</button><button data-v="week" aria-pressed="false">7 jours</button></div>
+    <div class="seg" id="e-unit" role="group" aria-label="Unité"><button data-v="kwh" aria-pressed="true">kWh</button><button data-v="eur" aria-pressed="false">€</button></div>
+  </div>
+  <div class="tiles" style="grid-template-columns:1fr 1fr 1fr">
+    <button class="tile" data-sheet="cout"><span class="k">Coût, détail ›</span><span class="v" id="e-eur"></span></button>
+    <div class="tile"><span class="k">Réseau</span><span class="v" id="e-kwh"></span></div>
+    <div class="tile"><span class="k">Solaire</span><span class="v" id="e-sol"></span></div>
+  </div>
+  <div class="card">
+    <p class="readout" id="e-read"></p>
+    <svg class="chart" id="e-chart" role="img" aria-label="Consommation par heure ou par jour"></svg>
+    <div class="legend" id="e-leg"></div>
+  </div>
+  <div class="card">
+    <div class="rowb"><h2 style="margin:0;font:600 12px var(--body);letter-spacing:.06em;text-transform:uppercase;color:var(--hint)">Grâce au solaire</h2>
+      <div class="seg" id="g-per" role="group" aria-label="Période des gains"><button data-v="jour" aria-pressed="true">Jour</button><button data-v="mois" aria-pressed="false">Mois</button><button data-v="total" aria-pressed="false">Depuis août</button></div></div>
+    <div class="gain-big" id="g-tot"></div>
+    <div>
+      <div class="grow"><span class="t">Économisé</span><span class="d" id="g-eco-d"></span><span class="m" id="g-eco"></span></div>
+      <div class="grow"><span class="t">Gagné</span><span class="d" id="g-exp-d"></span><span class="m" id="g-exp"></span></div>
+    </div>
+    <div class="split" id="g-split"></div>
+    <p class="hint" id="g-note"></p>
+  </div>
+  <div class="card">
+    <h2>Où part l'électricité aujourd'hui</h2>
+    <div class="split" id="u-split"></div>
+    <div id="u-rows"></div>
+  </div>
+</section>
 
-</main>
+<!-- ============ CHAUFFAGE ============ -->
+<style>
+.rc{border:0;background:var(--card);border-radius:18px;padding:14px;display:grid;grid-template-columns:1fr auto;gap:4px 10px;text-align:left;width:100%}
+.rc .n{font-weight:700;font-size:16px}
+.rc .e{color:var(--hint);font-size:13px;display:flex;align-items:center;gap:6px}
+.rc .t{grid-row:1/3;grid-column:2;align-self:center;font:700 26px var(--disp)}
+.rc svg{grid-column:1/3;width:100%;height:38px;margin-top:4px}
+.rc .cta{grid-column:1/3;display:flex;justify-content:space-between;color:var(--accent);font-weight:600;font-size:13.5px;margin-top:4px}
+</style>
+<section class="view" id="v-chauffage" hidden>
+  <p class="hint" id="c-ctx"></p>
+  <div id="c-rooms" style="display:grid;gap:10px"></div>
+</section>
+
+<!-- ============ COURBES ============ -->
+<style>
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{display:inline-flex;gap:7px;align-items:center;border:1.5px solid var(--line);border-radius:999px;padding:7px 11px;font-weight:600;font-size:13px;background:var(--card);color:var(--hint)}
+.chip i{width:10px;height:10px;border-radius:50%;border:2px solid var(--c)}
+.chip[aria-pressed="true"]{border-color:var(--c);color:var(--ink);background:color-mix(in srgb,var(--c) 11%,var(--card))}
+.chip[aria-pressed="true"] i{background:var(--c)}
+.chip .num{font-size:13px}
+.mm{display:grid;grid-template-columns:1fr auto auto;gap:6px 14px;font-size:13.5px;align-items:center}
+.mm .h{color:var(--hint);font-size:12px}
+.mm .nm{display:flex;align-items:center;gap:7px}
+.mm .nm i{width:10px;height:10px;border-radius:50%}
+.mm .num{text-align:right}
+</style>
+<section class="view" id="v-courbes" hidden>
+  <div class="rowb">
+    <div class="seg" id="k-per" role="group" aria-label="Durée affichée"><button data-v="24" aria-pressed="true">24 heures</button><button data-v="7" aria-pressed="false">7 jours</button></div>
+    <span class="hint" id="k-when">Maintenant</span>
+  </div>
+  <div class="chips" id="k-chips"></div>
+  <div class="card">
+    <svg class="chart" id="k-chart" role="img" aria-label="Courbes de température"></svg>
+    <p class="hint" id="k-help"></p>
+  </div>
+  <div class="card">
+    <h2 id="k-mmt">Mini et maxi sur 24 heures</h2>
+    <div class="mm" id="k-mm"></div>
+  </div>
+</section>
+
+</div>
+
+<!-- ============ ONGLETS, FICHE, MESSAGE ============ -->
+<style>
+.tabs{position:fixed;left:0;right:0;bottom:0;z-index:10;background:color-mix(in srgb,var(--card) 90%,transparent);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);border-top:1px solid var(--line)}
+.tabs div{max-width:480px;margin:0 auto;display:grid;grid-template-columns:repeat(4,1fr);padding:6px 8px 10px}
+.tabs button{border:0;background:none;display:grid;justify-items:center;gap:2px;padding:6px 0;font-size:11.5px;font-weight:600;color:var(--hint);border-radius:12px}
+.tabs svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.tabs button[aria-current="page"]{color:var(--accent)}
+.wrap{position:fixed;inset:0;z-index:20;display:grid;align-items:end}
+.back{position:absolute;inset:0;background:rgb(0 0 0/.45);border:0;width:100%}
+.sheet{position:relative;background:var(--bg);border-radius:22px 22px 0 0;width:100%;max-width:480px;margin:0 auto;max-height:90%;overflow:auto;padding:8px 16px 22px;display:grid;gap:12px;animation:up .22s ease-out}
+@keyframes up{from{transform:translateY(40px);opacity:.4}}
+.grab{width:40px;height:4px;border-radius:2px;background:var(--line);margin:0 auto}
+.sh{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
+.sh h3{margin:0;font:700 21px var(--disp)}
+.sh p{margin:2px 0 0;color:var(--hint);font-size:13.5px}
+.sh .big{font:700 32px/1 var(--disp)}
+.x{border:0;background:var(--card);width:34px;height:34px;border-radius:50%;font-size:17px;line-height:1;flex:none}
+.ctl{display:grid;gap:12px}
+.ctl .r{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.ctl .r>span{font-weight:600}
+.step{display:inline-grid;grid-template-columns:42px auto 42px;align-items:center;gap:4px;background:var(--soft);border-radius:12px;padding:3px}
+.step button{border:0;background:var(--card);height:38px;border-radius:9px;font:700 20px var(--disp)}
+.step button:disabled{opacity:.35}
+.step output{min-width:74px;text-align:center;font:700 20px var(--disp)}
+.note{font-size:13px;color:var(--hint);margin:0}
+.note.warn{color:var(--rouge);font-weight:600}
+.lrow{display:grid;grid-template-columns:1fr auto;gap:4px 10px;padding:9px 0;border-top:1px solid var(--line)}
+.lrow:first-child{border-top:0}
+.lrow .bar{grid-column:1/3;height:8px;border-radius:4px;background:var(--soft);overflow:hidden}
+.lrow .bar span{display:block;height:100%;border-radius:4px}
+.lrow .q{font:700 15px var(--disp);font-variant-numeric:tabular-nums}
+#toast{position:fixed;left:16px;right:16px;bottom:92px;z-index:30;max-width:448px;margin:0 auto;background:var(--ink);color:var(--bg);border-radius:14px;padding:11px 14px;font-size:14px;font-weight:500;opacity:0;transform:translateY(8px);transition:.2s;pointer-events:none}
+#toast.v{opacity:1;transform:none}
+</style>
+<nav class="tabs" aria-label="Onglets"><div>
+  <button data-tab="accueil" aria-current="page"><svg viewBox="0 0 24 24"><path d="M4 11l8-7 8 7v8a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z"/></svg>Accueil</button>
+  <button data-tab="energie"><svg viewBox="0 0 24 24"><path d="M13 3L5 14h6l-1 7 8-11h-6z"/></svg>Énergie</button>
+  <button data-tab="chauffage"><svg viewBox="0 0 24 24"><path d="M10 5a2 2 0 0 1 4 0v8.6a4 4 0 1 1-4 0z"/><path d="M12 10v6"/></svg>Chauffage</button>
+  <button data-tab="courbes"><svg viewBox="0 0 24 24"><path d="M4 20h16"/><path d="M5 15l4-5 4 3 6-8"/></svg>Courbes</button>
+</div></nav>
+<div class="wrap" id="wrap" hidden><button class="back" id="back" aria-label="Fermer"></button><div class="sheet" id="sheet" role="dialog" aria-modal="true"></div></div>
+<div id="toast" role="status"></div>
+
 <script>
 {
-// Nom du bot Telegram (sans @). Hors de Telegram, la page reste en mode démonstration.
-const BOT = (new URLSearchParams(location.search).get('bot') || 'SaintClarBOT').replace(/[^A-Za-z0-9_]/g, '');
-// Exemple réel : relevé du 07/12/2026 à 21h31.
-const DEMO = 'v1_2131_253_0_227_1098_9_R_R_0_7295_58_164g_145o_158o_126o_no_1_0_159_0';
+// Mini-app Maison. Les valeurs arrivent dans le lien d'ouverture (relevé « v2 », écrit par le script
+// Home Assistant « Telegram - Envoyer le bouton de la mini-app »). Les boutons renvoient une commande au bot.
+const BOT = 'SaintClarBOT';
+// Relevé d'exemple (7 décembre 2026, 22h49), affiché quand la page est ouverte sans relevé.
+const DEMO = 'v2VXYqQAAAAknARoBeACBDRRB1AZPSFUItKSsgNAAKEsoRAAKIsoRAAJwsoRAAKUcoRAAKRDRGQgidKKefdKJHECCHHWggcTMOAAADFIKLMKHEAAAAAAAAAADDAAAAAAABvKOJHHGFEDMRRKFEDCBBADOPRIEKAKJIHHGGGHHFEDDCCBBACCDDCKDIGGEEECCDGEDCCBAAAADHJIFJyJIGFFEDDCCCCBBBBBBBBBCBAKNMKIGGEEEEEEDCCCAAAAABBBDIuKKIHIJHHHHGFFFFGHFDDCBBAD4AfCG-WETA2DHiWFeAhAJ_WDuAvDGgWC_ATAFaWGIAQAJ4BDqAJARoR_KKAPATBWEVBVCWBUJ2EKDQHTHTEPGUEOKAAMCMCOCMAKCPBLJiIWEQHUFMDJIUGOKADTEVGUHTDJFZFNIcOaEgNjDgGeQcHRADRAAsAFqCfcBOnANqT0AFAvAFAFIpB3';
+const ALPHA = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
+const PRIX = {B: [0.1654, 0.1356], W: [0.1921, 0.1536], R: [0.7295, 0.1615]}; // €/kWh : heures pleines, heures creuses
+const TEMPO = {B: ['bleu', 'var(--bleu)'], W: ['blanc', 'var(--blanc)'], R: ['rouge', 'var(--rouge)'], U: ['inconnu', 'var(--net)']};
+const KEYS = ['sej', 'ch1', 'ch2', 'ch3', 'bur', 'sdb', 'ext'];
+const NOMS = {sej: 'Cuisine et séjour', ch1: 'Chambre 1', ch2: 'Chambre 2', ch3: 'Chambre 3', bur: 'Bureau', sdb: 'Salle de bain', ext: 'Dehors'};
+const COUL = {sej: '#e4572b', ch1: '#2a7fd6', ch2: '#16a06a', ch3: '#9156d6', bur: '#c58b00', sdb: '#0e9aa7', ext: '#7a8594'};
+const ETAT = {o: 'éteint', g: 'hors-gel', p: 'programme en cours', d: 'chauffe à la demande', u: 'indisponible'};
+const JOURS = ['Dimanche', 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi'], JC = ['Di', 'Lu', 'Ma', 'Me', 'Je', 'Ve', 'Sa'];
+const MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
 
+// ---------- Outils ----------
 const $ = id => document.getElementById(id);
-const tg = window.Telegram && window.Telegram.WebApp;
 const fr = (n, d = 1) => n.toLocaleString('fr-FR', {minimumFractionDigits: d, maximumFractionDigits: d});
-const TEMPO = {B: ['Bleu', '#1f5fd1'], W: ['Blanc', '#e9edf3'], R: ['Rouge', '#d22b3b'], U: ['Inconnue', '#8a8f98']};
-const ROOMS = [['sej', 'Cuisine et séjour'], ['ch1', 'Chambre 1'], ['ch2', 'Chambre 2'], ['ch3', 'Chambre 3'], ['bur', 'Bureau']];
-const ETAT = {o: 'éteint', g: 'hors-gel', p: 'en marche (programme)', d: 'chauffe à la demande', u: 'indisponible'};
+const deg = (t, d = 1) => t == null ? '?' : fr(t, d);
+const eur = n => fr(n, 2) + ' €';
+const money = n => n >= 50 ? 'environ ' + fr(n, 0) + ' €' : eur(n);
+const kwh = n => fr(n, n >= 100 ? 0 : n < 1 ? 2 : 1) + ' kWh';
+const hm = m => Math.floor(m / 60) % 24 + 'h' + String(m % 60).padStart(2, '0');
+const sum = a => a.reduce((x, y) => x + y, 0);
+const tcls = t => t == null ? '' : t < 16 ? ' cold' : t >= 19 ? ' warm' : '';
+const tg = window.Telegram && window.Telegram.WebApp;
+const inTG = !!(tg && tg.initData);
+const buzz = () => { try { tg && tg.HapticFeedback && tg.HapticFeedback.selectionChanged(); } catch (e) {} };
+let toastT;
+function toast(msg) { const t = $('toast'); t.textContent = msg; t.classList.add('v'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('v'), 3200); }
+function seg(id, cb) {
+  $(id).addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return;
+    $(id).querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b));
+    buzz(); cb(b.dataset.v);
+  });
+}
+function scale(vals, steps) {
+  vals = vals.filter(v => v != null);
+  const lo0 = Math.min(...vals), hi0 = Math.max(...vals);
+  const step = steps.find(s => (hi0 - lo0) / s <= 5) || steps[steps.length - 1];
+  let lo = Math.floor(lo0 / step) * step, hi = Math.ceil(hi0 / step) * step;
+  if (hi === lo) hi = lo + step;
+  return {lo, hi, step};
+}
+function pick(svg, cb) { // doigt ou souris sur un graphique : renvoie l'index touché
+  const h = e => { const g = svg._g; if (!g) return; const r = svg.getBoundingClientRect(); cb(g.idx((e.clientX - r.left) / r.width * g.W)); };
+  svg.addEventListener('pointerdown', h); svg.addEventListener('pointermove', h);
+}
 
+// ---------- Lecture du relevé ----------
+function decode(s) {
+  if (!s || s.slice(0, 2) !== 'v2') throw new Error('relevé inconnu');
+  let p = 2;
+  const n = k => { let v = 0; for (let i = 0; i < k; i++) { const x = ALPHA.indexOf(s[p++]); if (x < 0) throw new Error('relevé illisible'); v = v * 64 + x; } return v; };
+  const c = () => { if (p >= s.length) throw new Error('relevé trop court'); return s[p++]; };
+  const temp = v => v === 4095 ? null : Math.round(v - 500) / 10;
+  const d = {};
+  d.stampMin = n(2); d.now = {grid: n(3) - 100000, solar: n(3)};
+  d.day = {kwh: n(3) / 100, eur: n(3) / 100, sol: n(2) / 100, exp: n(2) / 100, eco: n(2) / 100};
+  d.tempo = {today: c(), tomorrow: c(), yesterday: c(), hc: c() === '1', price: n(3) / 10000, redLeft: n(1)};
+  d.date = new Date(2026, 0, 1 + n(2));
+  d.ext = temp(n(2));
+  d.rooms = {};
+  ['sej', 'ch1', 'ch2', 'ch3', 'bur'].forEach(k => {
+    const t = temp(n(2)), src = c(), st = c(), target = n(1), until = n(2);
+    d.rooms[k] = {n: NOMS[k], t, clim: src === 'c', s: st, target, until: hm(until)};
+  });
+  d.rooms.sdb = {n: NOMS.sdb, t: temp(n(2)), s: 'o', bain: true};
+  const fl = n(1); d.vmc = !!(fl & 1); d.boost = !!(fl & 2); d.ecs = !!(fl & 4);
+  d.consigne = Math.max(17, Math.min(25, n(1))); d.tarif = n(2) / 10000;
+  const sq = top => top * (n(1) / 63) ** 2;
+  const grid = Array.from({length: 24}, () => sq(9)), sol = Array(24).fill(0), exp = Array(24).fill(0);
+  for (let j = 6; j <= 20; j++) sol[j] = sq(6);
+  for (let j = 6; j <= 20; j++) exp[j] = sq(6);
+  d.hours = {grid, sol, exp};
+  const serie = count => {
+    const b = n(2), st = b >= 2048 ? 0.5 : 0.25, lo = ((b % 2048) - 500) / 10;
+    return Array.from({length: count}, () => { const x = n(1); return x === 63 ? null : Math.round((lo + x * st) * 100) / 100; });
+  };
+  d.T = {}; let m = n(2);
+  KEYS.forEach((k, i) => { if (m >> i & 1) d.T[k] = serie(24); });
+  d.week = Array.from({length: 7}, () => ({grid: n(2) / 10, sol: n(2) / 10, exp: n(1) / 2, cost: n(2) / 100, tempo: c()}));
+  d.T7 = {}; m = n(1);
+  ['sej', 'ch1', 'ch2', 'ch3', 'sdb', 'ext'].forEach((k, i) => { if (m >> i & 1) { const v = serie(14); d.T7[k] = Array.from({length: 7}, (_, j) => [v[2 * j], v[2 * j + 1]]); } });
+  d.gains = {mois: {prod: n(3) / 10, exp: n(3) / 10, eco: n(3) / 100}, total: {prod: n(3) / 10, exp: n(3) / 10, eco: n(3) / 10}};
+  d.splits = ['sej', 'ch1', 'ch2', 'ch3', 'bur'].map(k => [NOMS[k], n(2) / 100]);
+  d.ecsKwh = n(2) / 100; d.vmcKwh = n(2) / 100;
+  return d;
+}
+function prepare(d) { // complète le relevé : coûts par heure, gains, libellés
+  const h = d.hours, hour = Math.floor(d.stampMin / 60);
+  const sg = sum(h.grid); if (sg > 0) h.grid = h.grid.map(v => v * d.day.kwh / sg);
+  h.self = h.sol.map((v, i) => Math.max(0, v - h.exp[i]));
+  const price = i => { const t = PRIX[i < 6 ? d.tempo.yesterday : d.tempo.today] || PRIX[d.tempo.today]; return t ? t[i >= 6 && i < 22 ? 0 : 1] : d.tempo.price; };
+  h.cost = h.grid.map((v, i) => v * price(i));
+  const sc = sum(h.cost); if (sc > 0) h.cost = h.cost.map(v => v * d.day.eur / sc);
+  d.hour = hour;
+  d.gains.jour = {prod: d.day.sol, exp: d.day.exp, eco: d.day.eco};
+  Object.values(d.gains).forEach(g => { g.exp = Math.min(g.exp, g.prod); g.auto = g.prod - g.exp; g.gain = g.exp * d.tarif; });
+  const chauffe = sum(d.splits.map(x => x[1])), total = d.day.kwh + d.gains.jour.auto;
+  d.usage = [
+    {n: 'Chauffage', q: chauffe, c: 'var(--hot)', sheet: 'chauffe'},
+    {n: 'Chauffe-eau', q: d.ecsKwh, c: 'var(--cold)'},
+    {n: 'VMC', q: d.vmcKwh, c: 'var(--good)'},
+    {n: 'Reste de la maison', q: Math.max(0, total - chauffe - d.ecsKwh - d.vmcKwh), c: 'var(--net)'}
+  ];
+  const days = d.week.map((_, i) => new Date(d.date.getFullYear(), d.date.getMonth(), d.date.getDate() - 6 + i));
+  d.wk = {
+    lab: days.map(x => JC[x.getDay()] + ' ' + x.getDate()),
+    full: days.map(x => JOURS[x.getDay()] + ' ' + (x.getDate() === 1 ? '1er' : x.getDate())),
+    tempo: d.week.map(x => TEMPO[x.tempo] ? x.tempo : 'U'),
+    grid: d.week.map(x => x.grid), sol: d.week.map(x => x.sol), exp: d.week.map(x => Math.min(x.exp, x.sol)), cost: d.week.map(x => x.cost)
+  };
+  d.dateTxt = JOURS[d.date.getDay()].toLowerCase() + ' ' + (d.date.getDate() === 1 ? '1er' : d.date.getDate()) + ' ' + MOIS[d.date.getMonth()];
+  if (!TEMPO[d.tempo.today]) d.tempo.today = 'U';
+  if (!TEMPO[d.tempo.tomorrow]) d.tempo.tomorrow = 'U';
+  return d;
+}
 function param() {
   let p = '';
   try { p = (tg && tg.initDataUnsafe && tg.initDataUnsafe.start_param) || new URLSearchParams(location.search).get('tgWebAppStartParam') || ''; } catch (e) {}
-  return p.startsWith('v1_') ? p : '';
+  return p.slice(0, 2) === 'v2' ? p : '';
 }
+let raw = param(), bad = false, D;
+try { D = prepare(decode(raw || DEMO)); } catch (e) { bad = true; raw = ''; D = prepare(decode(DEMO)); }
+const ROOMS = D.rooms, T = D.T, T7 = D.T7, H0 = D.hour;
+const SERIES = KEYS.filter(k => T[k] || T7[k]);
+const cur = k => k === 'ext' ? D.ext : ROOMS[k].t;
 
-function decode(s) {
-  const f = s.split('_');
-  const room = x => ({t: x[0] === 'n' ? null : parseInt(x, 10) / 10, s: x.slice(-1)});
-  return {
-    hhmm: f[1], grid: +f[2], solar: +f[3], kwh: +f[4] / 10, eur: +f[5] / 100, solkwh: +f[6] / 10,
-    today: f[7], tomorrow: f[8], hc: f[9] === '1', price: +f[10] / 10000, ext: +f[11] / 10,
-    rooms: f.slice(12, 17).map(room), vmc: f[17] === '1', boost: f[18] === '1', sdb: +f[19] / 10, ecs: f[20] === '1'
-  };
+// ---------- Graphiques ----------
+function runs(arr) { const out = []; let c = []; arr.forEach((v, j) => { if (v == null) { if (c.length) out.push(c); c = []; } else c.push([j, v]); }); if (c.length) out.push(c); return out; }
+const empty = (svg, W, H) => { svg._g = null; svg.innerHTML = `<text x="${W / 2}" y="${H / 2}" text-anchor="middle" class="ax" style="font-size:13px">Choisis au moins une courbe</text>`; };
+function drawLines(svg, keys, o = {}) {
+  const W = 340, H = o.h || 200, m = {l: 30, r: 12, t: 12, b: 24};
+  svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+  keys = keys.filter(k => T[k] && T[k].some(v => v != null));
+  if (!keys.length) return empty(svg, W, H);
+  const {lo, hi, step} = scale(keys.flatMap(k => T[k]).concat(o.setpoint ? [o.setpoint] : []), [1, 2, 5, 10]);
+  const x = i => m.l + i * (W - m.l - m.r) / 23, y = v => m.t + (hi - v) / (hi - lo) * (H - m.t - m.b);
+  let s = '';
+  for (let v = lo; v <= hi + 1e-9; v += step) s += `<line x1="${m.l}" x2="${W - m.r}" y1="${y(v)}" y2="${y(v)}" class="gl"/><text x="${m.l - 6}" y="${y(v) + 3.5}" text-anchor="end" class="ax">${v}°</text>`;
+  for (let i = 0; i < 24; i++) { const h = (H0 + i) % 24; if (h % 6 === 0) s += `<text x="${x(i)}" y="${H - 6}" text-anchor="middle" class="ax">${h === 0 ? 'minuit' : h + ' h'}</text>`; }
+  if (o.setpoint) s += `<line x1="${m.l}" x2="${W - m.r}" y1="${y(o.setpoint)}" y2="${y(o.setpoint)}" stroke="var(--hot)" stroke-width="1.5" stroke-dasharray="5 4"/>`;
+  const i = o.sel == null ? 23 : o.sel;
+  if (o.sel != null) s += `<line x1="${x(i)}" x2="${x(i)}" y1="${m.t}" y2="${H - m.b}" class="gd"/>`;
+  keys.forEach(k => runs(T[k]).forEach(r => {
+    const c = COUL[k], pts = r.map(([j, v]) => `${x(j).toFixed(1)},${y(v).toFixed(1)}`).join(' ');
+    if (keys.length === 1) s += `<polygon points="${x(r[0][0])},${H - m.b} ${pts} ${x(r[r.length - 1][0])},${H - m.b}" fill="${c}" opacity=".13"/>`;
+    s += r.length > 1 ? `<polyline points="${pts}" fill="none" stroke="${c}" stroke-width="2.3" stroke-linejoin="round" stroke-linecap="round"/>` : `<circle cx="${x(r[0][0])}" cy="${y(r[0][1])}" r="2" fill="${c}"/>`;
+  }));
+  keys.forEach(k => { if (T[k][i] != null) s += `<circle cx="${x(i)}" cy="${y(T[k][i])}" r="4.2" fill="${COUL[k]}" stroke="var(--card)" stroke-width="2"/>`; });
+  svg.innerHTML = s;
+  svg._g = {W, idx: vx => Math.max(0, Math.min(23, Math.round((vx - m.l) / ((W - m.l - m.r) / 23))))};
 }
-
-let toastT;
-function toast(msg) {
-  const t = $('toast'); t.textContent = msg; t.classList.add('v');
-  clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('v'), 2600);
-}
-
-let cur = null;
-function send(cmd, label) {
-  if (tg && tg.initData && BOT) {
-    const go = () => {
-      try { tg.HapticFeedback && tg.HapticFeedback.impactOccurred('light'); } catch (e) {}
-      tg.openTelegramLink('https://t.me/' + BOT + '?start=' + cmd);
-    };
-    if (/_h[12]$/.test(cmd) && cur && cur.today === 'R' && !cur.hc && tg.showConfirm) {
-      tg.showConfirm('Jour rouge, heures pleines (' + fr(cur.price, 2) + ' €/kWh) : chauffer coûte cher. Confirmer ?', ok => { if (ok) go(); });
-    } else {
-      go();
-    }
-  } else {
-    toast('Démo : « ' + label + ' » serait envoyé au bot.');
+function drawRanges(svg, keys, sel) {
+  const W = 340, H = 200, m = {l: 30, r: 8, t: 12, b: 24};
+  svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+  keys = keys.filter(k => T7[k]);
+  if (!keys.length) return empty(svg, W, H);
+  const {lo, hi, step} = scale(keys.flatMap(k => T7[k].flat()), [1, 2, 5, 10]);
+  const gw = (W - m.l - m.r) / 7, y = v => m.t + (hi - v) / (hi - lo) * (H - m.t - m.b);
+  const bw = Math.min(9, (gw - 10) / keys.length - 2);
+  let s = '';
+  for (let v = lo; v <= hi + 1e-9; v += step) s += `<line x1="${m.l}" x2="${W - m.r}" y1="${y(v)}" y2="${y(v)}" class="gl"/><text x="${m.l - 6}" y="${y(v) + 3.5}" text-anchor="end" class="ax">${v}°</text>`;
+  for (let d = 0; d < 7; d++) {
+    const cx = m.l + gw * (d + .5), x0 = cx - (keys.length * (bw + 2) - 2) / 2, op = sel == null || sel === d ? 1 : .3;
+    if (sel === d) s += `<rect x="${cx - gw / 2 + 2}" y="${m.t - 4}" width="${gw - 4}" height="${H - m.t - m.b + 8}" rx="8" fill="var(--soft)"/>`;
+    s += `<text x="${cx}" y="${H - 6}" text-anchor="middle" class="ax">${D.wk.lab[d]}</text>`;
+    keys.forEach((k, j) => { const [a, b] = T7[k][d]; if (a == null || b == null) return; s += `<rect x="${(x0 + j * (bw + 2)).toFixed(1)}" y="${y(b).toFixed(1)}" width="${bw.toFixed(1)}" height="${Math.max(3, y(a) - y(b)).toFixed(1)}" rx="${(bw / 2).toFixed(1)}" fill="${COUL[k]}" opacity="${op}"/>`; });
   }
+  svg.innerHTML = s;
+  svg._g = {W, idx: vx => Math.max(0, Math.min(6, Math.floor((vx - m.l) / gw)))};
+}
+function drawBars(svg, o) { // o : n, bars[i] = [[valeur, couleur, contour], ...], shade [[de, à]], labels, tops, sel, steps
+  const W = 340, H = 190, m = {l: 30, r: 8, t: o.tops ? 20 : 10, b: 24};
+  svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+  const tot = o.bars.map(b => sum(b.map(p => p[0])));
+  const {hi, step} = scale([0, ...tot], o.steps);
+  const slot = (W - m.l - m.r) / o.n, bw = slot * (o.n > 10 ? .68 : .56), y = v => m.t + (hi - v) / hi * (H - m.t - m.b);
+  let s = '';
+  (o.shade || []).forEach(([a, b]) => s += `<rect x="${m.l + a * slot}" y="${m.t}" width="${(b - a) * slot}" height="${H - m.t - m.b}" fill="var(--soft)"/>`);
+  for (let v = 0; v <= hi + 1e-9; v += step) s += `<line x1="${m.l}" x2="${W - m.r}" y1="${y(v)}" y2="${y(v)}" class="gl"/><text x="${m.l - 6}" y="${y(v) + 3.5}" text-anchor="end" class="ax">${fr(v, step < 1 ? 1 : 0)}</text>`;
+  o.bars.forEach((b, i) => {
+    const x = m.l + i * slot + (slot - bw) / 2, op = o.sel == null || o.sel === i ? 1 : .35; let base = 0;
+    b.forEach(([v, c, st]) => { if (v <= 0) return; const y1 = y(base + v), hgt = Math.max(1.5, y(base) - y1); s += `<rect x="${x.toFixed(1)}" y="${y1.toFixed(1)}" width="${bw.toFixed(1)}" height="${hgt.toFixed(1)}" rx="${Math.min(3, bw / 3)}" fill="${c}" opacity="${op}"${st ? ` stroke="${st}" stroke-width="1"` : ''}/>`; base += v; });
+    if (o.tops && tot[i] > 0) s += `<text x="${x + bw / 2}" y="${y(tot[i]) - 5}" text-anchor="middle" class="ax" style="font-weight:700;fill:var(--ink)" opacity="${op}">${o.tops[i]}</text>`;
+    if (o.labels[i]) s += `<text x="${x + bw / 2}" y="${H - 6}" text-anchor="middle" class="ax">${o.labels[i]}</text>`;
+  });
+  svg.innerHTML = s;
+  svg._g = {W, idx: vx => Math.max(0, Math.min(o.n - 1, Math.floor((vx - m.l) / slot)))};
+}
+function spark(k) {
+  const pts0 = T[k].map((t, i) => [i, t]).filter(p => p[1] != null); if (pts0.length < 2) return '';
+  const v = pts0.map(p => p[1]), lo = Math.min(...v), hi = Math.max(...v), c = COUL[k];
+  const x = i => 4 + i * 292 / 23, y = t => 33 - (t - lo) / Math.max(.5, hi - lo) * 26;
+  const pts = pts0.map(([i, t]) => `${x(i).toFixed(1)},${y(t).toFixed(1)}`).join(' ');
+  return `<svg viewBox="0 0 300 38" preserveAspectRatio="none" aria-hidden="true"><polygon points="${x(pts0[0][0])},37 ${pts} ${x(pts0[pts0.length - 1][0])},37" fill="${c}" opacity=".12"/><polyline points="${pts}" fill="none" stroke="${c}" stroke-width="2" vector-effect="non-scaling-stroke" stroke-linejoin="round"/></svg>`;
 }
 
-function render(d) {
-  const [nom, couleur] = TEMPO[d.today] || TEMPO.U;
-  const [nomD, couleurD] = TEMPO[d.tomorrow] || TEMPO.U;
-  $('stamp').textContent = 'Relevé de ' + d.hhmm.slice(0, 2) + 'h' + d.hhmm.slice(2);
-  const tp = $('tempo'); tp.style.background = couleur; tp.dataset.c = d.today;
-  $('tcol').textContent = nom;
-  $('tsub').textContent = 'Heures ' + (d.hc ? 'creuses' : 'pleines') + ' · ' + fr(d.price, 2) + ' €/kWh';
-  $('tdot').style.background = couleurD; $('tdem').textContent = nomD;
+// ---------- Accueil ----------
+function etat(r) { return r.s === 'd' ? `chauffe à ${r.target} °C jusqu'à ${r.until}` : r.bain ? (D.boost ? 'sèche-serviette en boost' : 'sèche-serviette au repos') : (ETAT[r.s] || ETAT.o); }
+function renderHome() {
+  const [nom, col] = TEMPO[D.tempo.today], [nomD, colD] = TEMPO[D.tempo.tomorrow];
+  const tp = $('tempo'); tp.style.setProperty('--tc', col); tp.dataset.c = D.tempo.today;
+  $('tcol').textContent = 'Jour ' + nom;
+  $('tsub').textContent = 'Heures ' + (D.tempo.hc ? 'creuses' : 'pleines') + ' · ' + fr(D.tempo.price, 2) + ' €/kWh';
+  $('tdot').style.background = colD; $('tdem').textContent = nomD[0].toUpperCase() + nomD.slice(1);
+  $('tleft').textContent = D.tempo.redLeft > 1 ? D.tempo.redLeft + ' jours rouges restants' : D.tempo.redLeft === 1 ? '1 jour rouge restant' : 'Plus de jour rouge cette saison';
+  const g = D.now.grid, so = D.now.solar, home = Math.max(0, g + so);
+  const node = (cx, col, icon, v, l) => `<circle cx="${cx}" cy="34" r="25" fill="var(--soft)" stroke="${col}" stroke-width="2.5"/><g transform="translate(${cx - 12},22)" fill="none" stroke="${col}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${icon}</g><text x="${cx}" y="82" text-anchor="middle" class="fv">${v}</text><text x="${cx}" y="98" text-anchor="middle" class="fl">${l}</text>`;
+  const link = (x1, x2, on, col, rev) => `<line x1="${x1}" x2="${x2}" y1="34" y2="34" class="ln"/>` + (on ? `<line x1="${x1}" x2="${x2}" y1="34" y2="34" class="mv${rev ? ' rev' : ''}" stroke="${col}"/>` : '');
+  $('flow').innerHTML =
+    link(74, 131, so > 0, 'var(--sun)', false) + link(189, 246, g !== 0, g > 0 ? 'var(--net)' : 'var(--sun)', g > 0) +
+    node(46, so > 0 ? 'var(--sun)' : 'var(--line)', '<circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M18.4 5.6L17 7M7 17l-1.4 1.4"/>', so + ' W', 'Panneaux') +
+    node(160, 'var(--accent)', '<path d="M4 11l8-7 8 7v8a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1z"/>', home + ' W', 'Maison') +
+    node(274, 'var(--net)', '<path d="M13 3L5 14h6l-1 7 8-11h-6z"/>', Math.abs(g) + ' W', g < 0 ? 'Vers le réseau' : 'Réseau');
+  $('nowtxt').textContent = g > 0
+    ? `La maison prend ${g} W au réseau, soit environ ${fr(g / 1000 * D.tempo.price, 2)} € par heure.` + (so === 0 ? ' Les panneaux dorment.' : ` Les panneaux fournissent ${so} W.`)
+    : g < 0 ? `Les panneaux couvrent toute la maison et renvoient ${-g} W au réseau.` : 'La maison ne prend rien au réseau.';
+  $('h-eur').innerHTML = eur(D.day.eur);
+  $('h-eco').innerHTML = eur(D.gains.jour.eco + D.gains.jour.gain);
+  $('h-kwh').innerHTML = fr(D.day.kwh) + '<small>kWh</small>';
+  $('h-sol').innerHTML = fr(D.day.sol) + '<small>kWh</small>';
+  $('h-ext').textContent = 'Dehors ' + deg(D.ext) + ' °C';
+  $('h-rooms').innerHTML = Object.entries(ROOMS).map(([k, r]) =>
+    `<button class="rt" data-room="${k}"><span class="n">${r.n}</span><span class="t${tcls(r.t)}">${deg(r.t, r.clim ? 0 : 1)}°</span><span class="e"><i class="pip ${r.s}"></i>${r.s === 'd' ? 'chauffe' : r.bain ? (D.boost ? 'boost' : 'repos') : (ETAT[r.s] || ETAT.o)}</span></button>`).join('');
+  $('h-vmc').innerHTML = (D.vmc ? 'Arrêter la VMC' : 'Remettre la VMC') + `<small>${D.vmc ? 'elle tourne' : 'elle est arrêtée'}</small>`;
+}
 
-  $('eur').innerHTML = '';
-  $('eur').append(fr(d.eur, 2).replace(/,\d+$/, ''));
-  const c = document.createElement('small'); c.textContent = ',' + fr(d.eur, 2).split(',')[1] + ' €'; $('eur').append(c);
-  $('kwh').textContent = fr(d.kwh) + ' kWh';
-  $('sol').textContent = fr(d.solkwh) + ' kWh';
-  const maison = d.grid + d.solar;
-  $('ps').textContent = d.solar + ' W';
-  $('pg').textContent = (d.grid < 0 ? '↑ ' + -d.grid : d.grid) + ' W';
-  $('ph').textContent = maison + ' W';
-  $('now').textContent = d.grid > 0
-    ? 'En ce moment : environ ' + fr(d.grid / 1000 * d.price, 2) + ' € par heure.'
-    : 'En ce moment : la maison renvoie ' + (-d.grid) + ' W au réseau.';
+// ---------- Énergie ----------
+const E = {per: 'day', unit: 'kwh', sel: null, gain: 'jour'};
+function renderEnergy() {
+  const day = E.per === 'day', w = D.wk;
+  $('e-eur').textContent = eur(day ? D.day.eur : sum(w.cost));
+  $('e-kwh').innerHTML = fr(day ? D.day.kwh : sum(w.grid), day ? 1 : 0) + '<small>kWh</small>';
+  $('e-sol').innerHTML = fr(day ? D.day.sol : sum(w.sol), 1) + '<small>kWh</small>';
+  const hp = h => h >= 6 && h < 22, tc = TEMPO[D.tempo.today][1];
+  if (day) {
+    const h = D.hours;
+    drawBars($('e-chart'), {n: 24, sel: E.sel, steps: [0.5, 1, 2, 5], shade: [[0, 6], [22, 24]],
+      bars: h.grid.map((v, i) => E.unit === 'kwh' ? [[v, 'var(--net)'], [h.self[i], 'var(--sun)']] : [[h.cost[i], hp(i) ? tc : 'var(--net)', hp(i) && D.tempo.today === 'W' ? 'var(--net)' : '']]),
+      labels: h.grid.map((v, i) => i % 6 === 0 ? (i === 0 ? 'minuit' : i + ' h') : '')});
+    const i = E.sel;
+    $('e-read').innerHTML = i == null
+      ? (E.unit === 'kwh' ? '<b>Consommation de chaque heure.</b> Touche une barre pour le détail.' : '<b>Coût de chaque heure.</b> Touche une barre pour le détail.')
+      : i > D.hour ? `<b>De ${i} h à ${i + 1} h</b> : pas encore de mesure.`
+      : `<b>De ${i} h à ${i + 1} h</b> : environ ${fr(h.grid[i], 1)} kWh du réseau${h.self[i] >= 0.005 ? ', ' + fr(h.self[i], 2) + ' kWh des panneaux' : ''}, <b>${eur(h.cost[i])}</b>`;
+    $('e-leg').innerHTML = (E.unit === 'kwh' ? '<span><i style="background:var(--net)"></i>Réseau</span><span><i style="background:var(--sun)"></i>Panneaux</span>' : `<span><i style="background:${tc}"></i>Heures pleines</span><span><i style="background:var(--net)"></i>Heures creuses</span>`) + '<span><i style="background:var(--soft);border:1px solid var(--line)"></i>Plage des heures creuses</span>';
+  } else {
+    const self = w.sol.map((v, i) => v - w.exp[i]);
+    drawBars($('e-chart'), {n: 7, sel: E.sel, steps: E.unit === 'kwh' ? [5, 10, 20, 50] : [1, 2, 5, 10], labels: w.lab,
+      tops: w.grid.map((v, i) => E.unit === 'kwh' ? fr(v + self[i], 0) : fr(w.cost[i], 2)),
+      bars: w.grid.map((v, i) => E.unit === 'kwh' ? [[v, 'var(--net)'], [self[i], 'var(--sun)']] : [[w.cost[i], TEMPO[w.tempo[i]][1], w.tempo[i] === 'W' ? 'var(--net)' : '']])});
+    const i = E.sel;
+    $('e-read').innerHTML = i == null
+      ? (E.unit === 'kwh' ? '<b>Consommation de chaque jour.</b> Touche un jour pour le détail.' : '<b>Coût de chaque jour</b>, à la couleur Tempo du jour. Touche un jour pour le détail.')
+      : `<b>${w.full[i]}${w.tempo[i] === 'U' ? '' : ', jour ' + TEMPO[w.tempo[i]][0]}</b> : ${fr(w.grid[i])} kWh du réseau, ${fr(w.sol[i])} kWh produits, <b>${eur(w.cost[i])}</b>`;
+    $('e-leg').innerHTML = E.unit === 'kwh' ? '<span><i style="background:var(--net)"></i>Réseau</span><span><i style="background:var(--sun)"></i>Panneaux</span>'
+      : '<span><i style="background:var(--bleu)"></i>Jour bleu</span><span><i style="background:var(--blanc);border:1px solid var(--net)"></i>Jour blanc</span><span><i style="background:var(--rouge)"></i>Jour rouge</span>';
+  }
+  const g = D.gains[E.gain], pa = g.prod > 0 ? g.auto / g.prod * 100 : 0;
+  $('g-tot').textContent = money(g.eco + g.gain);
+  $('g-eco').textContent = money(g.eco); $('g-eco-d').textContent = kwh(g.auto) + ' des panneaux consommés sur place, donc non achetés';
+  $('g-exp').textContent = eur(g.gain); $('g-exp-d').textContent = kwh(g.exp) + ' de surplus revendus au réseau';
+  $('g-split').innerHTML = `<span style="width:${pa}%;background:var(--sun)"></span><span style="width:${100 - pa}%;background:var(--net)"></span>`;
+  $('g-note').textContent = (g.prod > 0 ? `${fr(pa, 0)} % de la production consommée sur place (${kwh(g.prod)} produits). ` : 'Pas encore de production. ')
+    + `Revente comptée à ${D.tarif.toLocaleString('fr-FR', {minimumFractionDigits: 2, maximumFractionDigits: 4})} €/kWh.` + (E.gain === 'total' ? ' Les économies d\'avant le 7 décembre sont une estimation.' : '');
+  const tot = sum(D.usage.map(u => u.q)) || 1;
+  $('u-split').innerHTML = D.usage.map(u => `<span style="width:${u.q / tot * 100}%;background:${u.c}"></span>`).join('');
+  $('u-rows').innerHTML = D.usage.map(u => `<${u.sheet ? `button data-sheet="${u.sheet}"` : 'div'} class="urow"><i style="background:${u.c}"></i><span>${u.n}${u.sheet ? ' <span class="chev">›</span>' : ''}</span><span class="q">${kwh(u.q)}</span><span class="p">${fr(u.q / tot * 100, 0)} %</span></${u.sheet ? 'button' : 'div'}>`).join('');
+}
 
-  $('rooms').innerHTML = ROOMS.map(([k, n], i) => {
-    const r = d.rooms[i];
-    const t = r.t === null ? '–' : fr(r.t) + ' °C';
-    const cls = r.t === null ? '' : r.t < 17 ? ' c' : r.t >= 19 ? ' w' : '';
-    const dem = r.s === 'd';
-    return '<div class="room"><div><div class="rn">' + n + '</div><div class="rs">' + ETAT[r.s] + '</div></div>'
-      + '<div class="rt num' + cls + '">' + t + '</div>'
-      + '<div class="acts"><button data-c="a_' + k + '_h1" data-l="Chauffer ' + n + ' 1 h">1 h</button>'
-      + '<button data-c="a_' + k + '_h2" data-l="Chauffer ' + n + ' 2 h">2 h</button>'
-      + '<button class="' + (dem ? 'on' : '') + '" data-c="a_' + k + '_stop" data-l="Arrêter ' + n + '"' + (dem ? '' : ' disabled style="opacity:.45"') + '>Arrêter</button></div></div>';
+// ---------- Chauffage ----------
+function renderHeat() {
+  $('c-ctx').textContent = `Dehors ${deg(D.ext)} °C. Jour ${TEMPO[D.tempo.today][0]}, heures ${D.tempo.hc ? 'creuses' : 'pleines'} : ${fr(D.tempo.price, 2)} €/kWh. Touche une pièce pour la chauffer.`;
+  $('c-rooms').innerHTML = Object.entries(ROOMS).map(([k, r]) =>
+    `<button class="rc" data-room="${k}"><span class="n">${r.n}</span><span class="e"><i class="pip ${r.s}"></i>${etat(r)}</span><span class="t${tcls(r.t)}">${deg(r.t, r.clim ? 0 : 1)} °C</span>${T[k] ? spark(k) : ''}<span class="cta"><span>${r.bain ? 'Douche, VMC, courbe' : r.clim ? 'Capteur de la pièce indisponible, valeur de la clim' : 'Chauffer 1 h ou 2 h, courbe'}</span><span>›</span></span></button>`).join('');
+}
+
+// ---------- Courbes ----------
+const K = {sel: new Set(['sej', 'ch1', 'ext']), per: '24', idx: null};
+try { const s = JSON.parse(localStorage.getItem('maison.courbes') || 'null'); if (Array.isArray(s) && s.length) K.sel = new Set(s); } catch (e) {}
+function renderCurves() {
+  const d24 = K.per === '24', src = d24 ? T : T7, i = K.idx;
+  const keys = SERIES.filter(k => K.sel.has(k) && src[k]);
+  if (d24) drawLines($('k-chart'), keys, {sel: i}); else drawRanges($('k-chart'), keys, i);
+  $('k-when').textContent = i == null ? (d24 ? 'Maintenant' : 'Aujourd\'hui') : d24 ? ((H0 + i >= 24 ? '' : 'Hier, ') + (H0 + i) % 24 + ' h') : D.wk.full[i];
+  $('k-chips').innerHTML = SERIES.filter(k => src[k]).map(k => {
+    const on = K.sel.has(k);
+    const v = !on ? '' : d24 ? deg(i == null ? cur(k) : T[k][i]) + '°' : T7[k][i == null ? 6 : i].map(x => deg(x)).join(' à ') + '°';
+    return `<button class="chip" style="--c:${COUL[k]}" data-k="${k}" aria-pressed="${on}"><i></i>${NOMS[k]}${v ? ` <span class="num">${v}</span>` : ''}</button>`;
   }).join('');
-  $('ext').textContent = 'Dehors : ' + fr(d.ext) + ' °C';
-
-  $('sdbt').textContent = fr(d.sdb) + ' °C';
-  $('sdbt').className = 'rt num' + (d.sdb < 17 ? ' c' : '');
-  $('sdbs').textContent = d.boost ? 'Sèche-serviette en boost' : 'Sèche-serviette au repos';
-  $('vmc').textContent = 'VMC ' + (d.vmc ? 'en marche' : 'arrêtée');
-  $('vmc').dataset.c = d.vmc ? 'a_vmc_off' : 'a_vmc_on';
-  $('vmc').dataset.l = d.vmc ? 'Arrêter la VMC' : 'Remettre la VMC';
-  $('ecs').textContent = 'Chauffe-eau : ' + (d.ecs ? 'en chauffe' : 'à l\'arrêt');
+  $('k-help').textContent = d24 ? 'Glisse le doigt sur le graphique pour lire une heure précise.' + (T.bur ? '' : ' Le bureau n\'a pas de courbe : son capteur est indisponible.') : 'Chaque bâton va du mini au maxi de la journée. Touche un jour pour lire ses valeurs.';
+  $('k-mmt').textContent = d24 ? 'Mini et maxi sur 24 heures' : 'Mini et maxi sur 7 jours';
+  $('k-mm').innerHTML = '<span></span><span class="h">mini</span><span class="h">maxi</span>' + keys.map(k => {
+    const v = (d24 ? T[k] : T7[k].flat()).filter(x => x != null);
+    return `<span class="nm"><i style="background:${COUL[k]}"></i>${NOMS[k]}</span><span class="num">${fr(Math.min(...v))}°</span><span class="num">${fr(Math.max(...v))}°</span>`;
+  }).join('');
 }
 
-const p = param();
-$('demo').hidden = !!p;
-if (!p && tg && tg.initData) {
-  $('demo').textContent = 'Valeurs d\'exemple : appuie sur « Actualiser » pour recevoir celles de la maison.';
+// ---------- Commandes vers la maison ----------
+function send(cmd, label) {
+  if (!inTG) { toast(`Aperçu : « ${label} » part vers la maison quand l'app est ouverte dans Telegram.`); return; }
+  try { tg.HapticFeedback.impactOccurred('medium'); } catch (e) {}
+  tg.openTelegramLink('https://t.me/' + BOT + '?start=' + cmd);
+  setTimeout(() => { try { tg.close(); } catch (e) {} }, 700);
 }
-cur = decode(p || DEMO);
-render(cur);
+function confirmRed(go) {
+  const rougeHP = D.tempo.today === 'R' && !D.tempo.hc;
+  if (rougeHP && inTG && tg.showConfirm) tg.showConfirm(`Jour rouge, heures pleines (${fr(D.tempo.price, 2)} €/kWh) : chauffer maintenant coûte cher. Confirmer ?`, ok => { if (ok) go(); });
+  else go();
+}
 
-$('douche').dataset.c = 'a_douche'; $('douche').dataset.l = 'Préparer la douche';
-$('maj').dataset.c = 'a_maj'; $('maj').dataset.l = 'Actualiser';
+// ---------- Fiches (sous-menus) ----------
+let PREF = {};
+try { PREF = JSON.parse(localStorage.getItem('maison.pref') || '{}') || {}; } catch (e) {}
+const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
+function openSheet(html) {
+  $('sheet').innerHTML = '<div class="grab"></div>' + html; $('wrap').hidden = false; $('sheet').scrollTop = 0;
+  try { tg && tg.BackButton && tg.BackButton.show(); } catch (e) {}
+}
+function closeSheet() { $('wrap').hidden = true; try { tg && tg.BackButton && tg.BackButton.hide(); } catch (e) {} }
+const head = (t, sub, big) => `<div class="sh"><div><h3>${t}</h3><p>${sub}</p></div>${big ? `<div class="big${big[1]}">${big[0]}</div>` : ''}<button class="x" data-close aria-label="Fermer">✕</button></div>`;
+function openRoom(k) {
+  const r = ROOMS[k];
+  let p = PREF[k]; if (!p || !(p.temp >= 17 && p.temp <= 25) || ![1, 2].includes(p.dur)) p = PREF[k] = {temp: D.consigne, dur: 1};
+  const body = () => {
+    const rougeHP = D.tempo.today === 'R' && !D.tempo.hc;
+    let h = head(r.n, etat(r), [deg(r.t, r.clim ? 0 : 1) + ' °C', tcls(r.t)]);
+    if (T[k]) h += `<div class="card"><svg class="chart" id="s-chart"></svg><p class="hint">${r.bain ? 'Dernières 24 heures.' : 'Dernières 24 heures. Le trait en pointillé est la température voulue.'}</p></div>`;
+    else h += '<p class="hint">Le capteur de cette pièce ne répond pas : la valeur vient de la clim, moins précise. Pas de courbe pour l\'instant.</p>';
+    if (r.bain) h += `<div class="card ctl"><p class="note">Préparer la douche : le soufflant tourne 15 minutes s'il fait moins de 17 °C, puis le sèche-serviette chauffe 30 minutes. La VMC se met en pause 10 minutes.</p>
+      <button class="btn primary" data-act="douche">Préparer la douche</button>
+      <button class="btn ghost" data-act="vmc">${D.vmc ? 'Arrêter la VMC' : 'Remettre la VMC'}</button></div>`;
+    else h += `<div class="card ctl">
+      <div class="r"><span>Température voulue</span><div class="step"><button id="s-m" aria-label="Moins un degré"${p.temp <= 17 ? ' disabled' : ''}>−</button><output id="s-t">${p.temp} °C</output><button id="s-p" aria-label="Plus un degré"${p.temp >= 25 ? ' disabled' : ''}>+</button></div></div>
+      <div class="r"><span>Pendant</span><div class="seg" id="s-d"><button data-v="1" aria-pressed="${p.dur === 1}">1 heure</button><button data-v="2" aria-pressed="${p.dur === 2}">2 heures</button></div></div>
+      <p class="note${rougeHP ? ' warn' : ''}">${rougeHP ? 'Jour rouge, heures pleines : ' + fr(D.tempo.price, 2) + ' €/kWh. Chauffer maintenant coûte cher.' : 'Heures ' + (D.tempo.hc ? 'creuses' : 'pleines') + ' : ' + fr(D.tempo.price, 2) + ' €/kWh. Ensuite la pièce reprend son programme.'}</p>
+      <button class="btn primary" id="s-go">Chauffer ${p.dur} h à ${p.temp} °C</button>
+      ${r.s === 'd' ? '<button class="btn ghost" id="s-stop">Arrêter ce chauffage</button>' : ''}</div>`;
+    return h;
+  };
+  const paint = () => {
+    openSheet(body());
+    if (T[k]) drawLines($('s-chart'), [k], {h: 150, setpoint: r.bain ? 0 : p.temp});
+    if (r.bain) return;
+    $('s-m').onclick = () => { p.temp--; save('maison.pref', PREF); buzz(); paint(); };
+    $('s-p').onclick = () => { p.temp++; save('maison.pref', PREF); buzz(); paint(); };
+    $('s-d').onclick = e => { const b = e.target.closest('button'); if (b) { p.dur = +b.dataset.v; save('maison.pref', PREF); buzz(); paint(); } };
+    $('s-go').onclick = () => confirmRed(() => { closeSheet(); send(`a_${k}_h${p.dur}_${p.temp}`, `${r.n}, ${p.dur} h à ${p.temp} °C`); });
+    if ($('s-stop')) $('s-stop').onclick = () => { closeSheet(); send(`a_${k}_stop`, `Arrêter le chauffage, ${r.n}`); };
+  };
+  paint();
+}
+function openCost() {
+  const h = D.hours, hpK = sum(h.grid.slice(6, 22)), hpC = sum(h.cost.slice(6, 22)), hcK = Math.max(0, D.day.kwh - hpK), hcC = Math.max(0, D.day.eur - hpC);
+  const t = D.tempo.today, col = t === 'W' || t === 'U' ? 'var(--sun)' : TEMPO[t][1];
+  const rows = [[`Heures pleines${t === 'U' ? '' : ' ' + (t === 'R' ? 'rouges' : t === 'W' ? 'blanches' : 'bleues')}, de 6 h à 22 h`, hpK, hpC, col], ['Heures creuses, avant 6 h et après 22 h', hcK, hcC, 'var(--net)']];
+  const tot = D.day.eur || 1;
+  openSheet(head('Coût d\'aujourd\'hui', D.dateTxt[0].toUpperCase() + D.dateTxt.slice(1) + (t === 'U' ? '' : ', jour ' + TEMPO[t][0]), [eur(D.day.eur), '']) +
+    `<div class="card">${rows.map(([n, q, c, cl]) => `<div class="lrow"><span>${n}<br><span class="hint">environ ${kwh(q)}</span></span><span class="q">${eur(c)}</span><div class="bar"><span style="width:${c / tot * 100}%;background:${cl}"></span></div></div>`).join('')}</div>
+    <p class="hint">${D.day.eur > 0 && D.day.kwh > 0 ? `${fr(hpC / D.day.eur * 100, 0)} % du coût du jour vient des heures pleines, pour ${fr(hpK / D.day.kwh * 100, 0)} % des kWh. ` : ''}${PRIX[t] ? `Aujourd'hui, le kWh coûte ${fr(PRIX[t][0], 2)} € en heures pleines et ${fr(PRIX[t][1], 2)} € en heures creuses.` : ''} La répartition par heure est arrondie.</p>`);
+}
+function openSplits() {
+  const rows = [...D.splits].sort((a, b) => b[1] - a[1]), max = rows[0][1] || 1;
+  openSheet(head('Chauffage', 'Consommation de chaque clim aujourd\'hui', [kwh(sum(rows.map(x => x[1]))), '']) +
+    `<div class="card">${rows.map(([n, q]) => `<div class="lrow"><span>${n}</span><span class="q">${kwh(q)}</span><div class="bar"><span style="width:${q / max * 100}%;background:var(--hot)"></span></div></div>`).join('')}</div>
+    <p class="hint">Les compteurs s'arrêtent à la dernière heure pleine écoulée, et celui des clims a environ une heure de retard.</p>`);
+}
+
+// ---------- Navigation et actions ----------
+function show(tab) {
+  document.querySelectorAll('.view').forEach(v => v.hidden = v.id !== 'v-' + tab);
+  document.querySelectorAll('.tabs button').forEach(b => b.dataset.tab === tab ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
+  window.scrollTo(0, 0); buzz();
+}
 document.addEventListener('click', e => {
-  const b = e.target.closest('button[data-c]');
-  if (b && !b.disabled) send(b.dataset.c, b.dataset.l);
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.tab) show(b.dataset.tab);
+  else if (b.dataset.go) show(b.dataset.go);
+  else if (b.dataset.room) openRoom(b.dataset.room);
+  else if (b.dataset.sheet === 'cout') openCost();
+  else if (b.dataset.sheet === 'chauffe') openSplits();
+  else if (b.dataset.k) { K.sel.has(b.dataset.k) ? K.sel.delete(b.dataset.k) : K.sel.add(b.dataset.k); K.idx = null; save('maison.courbes', [...K.sel]); buzz(); renderCurves(); }
+  else if ('close' in b.dataset || b.id === 'back') closeSheet();
+  else if (b.dataset.act === 'vmc') { closeSheet(); send(D.vmc ? 'a_vmc_off' : 'a_vmc_on', D.vmc ? 'Arrêter la VMC' : 'Remettre la VMC'); }
+  else if (b.dataset.act === 'douche') { closeSheet(); send('a_douche', 'Préparer la douche'); }
+  else if (b.dataset.act === 'maj') send('a_maj', 'Actualiser les valeurs');
 });
+seg('e-per', v => { E.per = v; E.sel = null; renderEnergy(); });
+seg('e-unit', v => { E.unit = v; renderEnergy(); });
+seg('g-per', v => { E.gain = v; renderEnergy(); });
+seg('k-per', v => { K.per = v; K.idx = null; renderCurves(); });
+pick($('e-chart'), i => { if (i !== E.sel) { E.sel = i; buzz(); renderEnergy(); } });
+pick($('k-chart'), i => { if (i !== K.idx) { K.idx = i; buzz(); renderCurves(); } });
 
-if (tg) { try { tg.ready(); tg.expand(); } catch (e) {} }
+// ---------- Démarrage ----------
+{
+  const snap = new Date(D.date); snap.setMinutes(D.stampMin);
+  const age = (Date.now() - snap.getTime()) / 60000, old = raw && age > 20;
+  const ago = age < 90 ? Math.round(age) + ' min' : age < 2880 ? Math.round(age / 60) + ' h' : Math.round(age / 1440) + ' jours';
+  $('stamp').textContent = raw ? 'Relevé de ' + hm(D.stampMin) + (old ? ', il y a ' + ago : '') : 'Exemple du 7 décembre, ' + hm(D.stampMin);
+  const note = bad ? 'Le relevé reçu est illisible : voici des valeurs d\'exemple. Touche la flèche en haut à droite pour en demander un nouveau.'
+    : !raw ? (inTG ? 'Valeurs d\'exemple. Touche la flèche en haut à droite pour recevoir celles de la maison.' : 'Aperçu hors de Telegram, avec un relevé d\'exemple. Les boutons ne commandent rien ici.')
+    : old ? 'Ce relevé date. Touche la flèche en haut à droite pour l\'actualiser.'
+    : !inTG ? 'Aperçu hors de Telegram : les boutons ne commandent rien ici.' : '';
+  $('note').textContent = note; $('note').hidden = !note;
+}
+renderHome(); renderEnergy(); renderHeat(); renderCurves();
+if (tg) {
+  try {
+    tg.ready(); tg.expand();
+    if (tg.colorScheme) document.documentElement.dataset.theme = tg.colorScheme;
+    tg.onEvent && tg.onEvent('themeChanged', () => { document.documentElement.dataset.theme = tg.colorScheme; });
+    tg.BackButton && tg.BackButton.onClick(closeSheet);
+    tg.disableVerticalSwipes && tg.disableVerticalSwipes();
+    tg.setHeaderColor && tg.setHeaderColor('secondary_bg_color');
+  } catch (e) {}
+}
 }
 </script>
 </body>
