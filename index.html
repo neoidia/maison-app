@@ -169,7 +169,7 @@ svg.chart *{pointer-events:none}
     <div class="gain-big" id="g-tot"></div>
     <div>
       <div class="grow"><span class="t">Économisé</span><span class="d" id="g-eco-d"></span><span class="m" id="g-eco"></span></div>
-      <div class="grow"><span class="t">Gagné</span><span class="d" id="g-exp-d"></span><span class="m" id="g-exp"></span></div>
+      <div class="grow"><span class="t" id="g-exp-t">Gagné</span><span class="d" id="g-exp-d"></span><span class="m" id="g-exp"></span></div>
     </div>
     <div class="split" id="g-split"></div>
     <p class="hint" id="g-note"></p>
@@ -275,8 +275,8 @@ svg.chart *{pointer-events:none}
 // Mini-app Maison. Les valeurs arrivent dans le lien d'ouverture (relevé « v2 », écrit par le script
 // Home Assistant « Telegram - Envoyer le bouton de la mini-app »). Les boutons renvoient une commande au bot.
 const BOT = 'SaintClarBOT';
-// Relevé d'exemple (7 décembre 2026, 22h49), affiché quand la page est ouverte sans relevé.
-const DEMO = 'v2VXYqQAAAAknARoBeACBDRRB1AZPSFUItKSsgNAAKEsoRAAKIsoRAAJwsoRAAKUcoRAAKRDRGQgidKKefdKJHECCHHWggcTMOAAADFIKLMKHEAAAAAAAAAADDAAAAAAABvKOJHHGFEDMRRKFEDCBBADOPRIEKAKJIHHGGGHHFEDDCCBBACCDDCKDIGGEEECCDGEDCCBAAAADHJIFJyJIGFFEDDCCCCBBBBBBBBBCBAKNMKIGGEEEEEEDCCCAAAAABBBDIuKKIHIJHHHHGFFFFGHFDDCBBAD4AfCG-WETA2DHiWFeAhAJ_WDuAvDGgWC_ATAFaWGIAQAJ4BDqAJARoR_KKAPATBWEVBVCWBUJ2EKDQHTHTEPGUEOKAAMCMCOCMAKCPBLJiIWEQHUFMDJIUGOKADTEVGUHTDJFZFNIcOaEgNjDgGeQcHRADRAAsAFqCfcBOnANqT0AFAvAFAFIpB3';
+// Relevé d'exemple (7 décembre 2026, 22h57), affiché quand la page est ouverte sans relevé.
+const DEMO = 'v2VfYp2AAAAk0ARqBeACBDRRB1AZPSFUItKSsgNAAKEsoRAAKIsoRAAJwsoRAAKUcoRAAKRDRAAgidKKefdKJHECCHHWggcTMQAAADFIKLMKHEAAAAAAAAAADDAAAAAAABvKOJHHGFEDMRRKFEDCBBADOPRIEKAKJIHHGGGHHFEDDCCBBACCDDCKDIGGEEECCDGEDCCBAAAADHJIFJyJIGFFEDDCCCCBBBBBBBBBCBAKNMKIGGEEEEEEDCCCAAAAABBBDIuKKIHIJHHHHGFFFFGHFDDCBBAD4AfCG-WETA2DHiWFeAhAJ_WDuAvDGgWC_ATAFaWGIAQAJ4BDsAJARqR_KKAPATBWEVBVCWBUJ2EKDQHTHTEPGUEOKAAMCMCOCMAKCPBLJiIWEQHUFMDJIUGOKADTEVGUHTDJFZFNIcOaEgNjDgGeQcHRADRAAsAFqCfcBOnANqT0AFAvAFAFIpB3';
 const ALPHA = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
 const PRIX = {B: [0.1654, 0.1356], W: [0.1921, 0.1536], R: [0.7295, 0.1615]}; // €/kWh : heures pleines, heures creuses
 const TEMPO = {B: ['bleu', 'var(--bleu)'], W: ['blanc', 'var(--blanc)'], R: ['rouge', 'var(--rouge)'], U: ['inconnu', 'var(--net)']};
@@ -536,10 +536,13 @@ function renderEnergy() {
   const g = D.gains[E.gain], pa = g.prod > 0 ? g.auto / g.prod * 100 : 0;
   $('g-tot').textContent = money(g.eco + g.gain);
   $('g-eco').textContent = money(g.eco); $('g-eco-d').textContent = kwh(g.auto) + ' des panneaux consommés sur place, donc non achetés';
-  $('g-exp').textContent = eur(g.gain); $('g-exp-d').textContent = kwh(g.exp) + ' de surplus revendus au réseau';
+  const don = D.tarif === 0, perdu = g.exp * PRIX.B[0];
+  $('g-exp-t').textContent = don ? 'Donné au réseau' : 'Gagné';
+  $('g-exp').textContent = don ? kwh(g.exp) : eur(g.gain);
+  $('g-exp-d').textContent = don ? 'Surplus des panneaux, cédé gratuitement' : kwh(g.exp) + ' de surplus revendus au réseau';
   $('g-split').innerHTML = `<span style="width:${pa}%;background:var(--sun)"></span><span style="width:${100 - pa}%;background:var(--net)"></span>`;
   $('g-note').textContent = (g.prod > 0 ? `${fr(pa, 0)} % de la production consommée sur place (${kwh(g.prod)} produits). ` : 'Pas encore de production. ')
-    + `Revente comptée à ${D.tarif.toLocaleString('fr-FR', {minimumFractionDigits: 2, maximumFractionDigits: 4})} €/kWh.` + (E.gain === 'total' ? ' Les économies d\'avant le 7 décembre sont une estimation.' : '');
+    + (don ? (perdu >= 1 ? `Consommé sur place, le surplus donné aurait évité environ ${fr(perdu, 0)} € d'achat, au prix des heures pleines bleues.` : '') : `Revente comptée à ${D.tarif.toLocaleString('fr-FR', {minimumFractionDigits: 2, maximumFractionDigits: 4})} €/kWh.`) + (E.gain === 'total' ? ' Les économies d\'avant le 7 décembre sont une estimation.' : '');
   const tot = sum(D.usage.map(u => u.q)) || 1;
   $('u-split').innerHTML = D.usage.map(u => `<span style="width:${u.q / tot * 100}%;background:${u.c}"></span>`).join('');
   $('u-rows').innerHTML = D.usage.map(u => `<${u.sheet ? `button data-sheet="${u.sheet}"` : 'div'} class="urow"><i style="background:${u.c}"></i><span>${u.n}${u.sheet ? ' <span class="chev">›</span>' : ''}</span><span class="q">${kwh(u.q)}</span><span class="p">${fr(u.q / tot * 100, 0)} %</span></${u.sheet ? 'button' : 'div'}>`).join('');
