@@ -167,10 +167,18 @@ function toast(msg) {
   clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('v'), 2600);
 }
 
+let cur = null;
 function send(cmd, label) {
   if (tg && tg.initData && BOT) {
-    try { tg.HapticFeedback && tg.HapticFeedback.impactOccurred('light'); } catch (e) {}
-    tg.openTelegramLink('https://t.me/' + BOT + '?start=' + cmd);
+    const go = () => {
+      try { tg.HapticFeedback && tg.HapticFeedback.impactOccurred('light'); } catch (e) {}
+      tg.openTelegramLink('https://t.me/' + BOT + '?start=' + cmd);
+    };
+    if (/_h[12]$/.test(cmd) && cur && cur.today === 'R' && !cur.hc && tg.showConfirm) {
+      tg.showConfirm('Jour rouge, heures pleines (' + fr(cur.price, 2) + ' €/kWh) : chauffer coûte cher. Confirmer ?', ok => { if (ok) go(); });
+    } else {
+      go();
+    }
   } else {
     toast('Démo : « ' + label + ' » serait envoyé au bot.');
   }
@@ -222,7 +230,11 @@ function render(d) {
 
 const p = param();
 $('demo').hidden = !!p;
-render(decode(p || DEMO));
+if (!p && tg && tg.initData) {
+  $('demo').textContent = 'Valeurs d\'exemple : appuie sur « Actualiser » pour recevoir celles de la maison.';
+}
+cur = decode(p || DEMO);
+render(cur);
 
 $('douche').dataset.c = 'a_douche'; $('douche').dataset.l = 'Préparer la douche';
 $('maj').dataset.c = 'a_maj'; $('maj').dataset.l = 'Actualiser';
