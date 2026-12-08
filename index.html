@@ -61,8 +61,14 @@ svg.chart *{pointer-events:none}
 </style>
 <header class="top">
   <div><h1>Maison</h1><p id="stamp">Relevé</p></div>
-  <button class="icon-b" data-act="maj" data-l="Actualiser les valeurs" aria-label="Fermer pour actualiser"><svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.6-5.9"/><path d="M20 4v5h-5"/></svg></button>
+  <button class="icon-b" data-act="maj" data-l="Actualiser les valeurs" aria-label="Actualiser"><svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.6-5.9"/><path d="M20 4v5h-5"/></svg></button>
 </header>
+<style>
+.stale{display:grid;gap:8px;background:var(--accent);color:var(--on-accent);border-radius:16px;padding:12px 14px}
+.stale p{margin:0;font-size:14px;font-weight:500}
+.stale button{border:0;border-radius:11px;padding:10px;font-weight:700;background:var(--on-accent);color:var(--accent)}
+</style>
+<div class="stale" id="stale" hidden><p id="stale-t"></p><button data-act="maj" data-l="Actualiser les valeurs">Avoir les valeurs du moment</button></div>
 <p class="demo" id="note" hidden></p>
 
 <!-- ============ ACCUEIL ============ -->
@@ -585,7 +591,7 @@ function send(cmd, label) {
 }
 function confirmRed(go) {
   const rougeHP = D.tempo.today === 'R' && !D.tempo.hc;
-  if (rougeHP && inTG && tg.showConfirm) tg.showConfirm(`Jour rouge, heures pleines (${fr(D.tempo.price, 2)} €/kWh) : chauffer maintenant coûte cher. Confirmer ?`, ok => { if (ok) go(); });
+  if (rougeHP && inTG && tg.showConfirm) { BUSY = true; tg.showConfirm(`Jour rouge, heures pleines (${fr(D.tempo.price, 2)} €/kWh) : chauffer maintenant coûte cher. Confirmer ?`, ok => { BUSY = false; if (ok) go(); }); }
   else go();
 }
 
@@ -663,7 +669,7 @@ document.addEventListener('click', e => {
   else if ('close' in b.dataset || b.id === 'back') closeSheet();
   else if (b.dataset.act === 'vmc') { closeSheet(); send(D.vmc ? 'a_vmc_off' : 'a_vmc_on', D.vmc ? 'Arrêter la VMC' : 'Remettre la VMC'); }
   else if (b.dataset.act === 'douche') { closeSheet(); send('a_douche', 'Préparer la douche'); }
-  else if (b.dataset.act === 'maj') { if (inTG && raw) bye(); else send('a_maj', 'Actualiser les valeurs'); }
+  else if (b.dataset.act === 'maj') send('a_maj', 'Actualiser les valeurs');
 });
 seg('e-per', v => { E.per = v; E.sel = null; renderEnergy(); });
 seg('e-unit', v => { E.unit = v; renderEnergy(); });
@@ -674,25 +680,28 @@ pick($('k-chart'), i => { if (i !== K.idx) { K.idx = i; buzz(); renderCurves(); 
 
 // ---------- Démarrage ----------
 const SNAP = (() => { const x = new Date(D.date); x.setMinutes(D.stampMin); return x.getTime(); })();
+var BUSY = false;
 function bye() { try { tg.close(); } catch (e) {} }
-if (inTG) {
-  // Une fenêtre laissée ouverte garde de vieilles valeurs : elle se ferme seule dès qu'on la quitte plus de
-  // 20 secondes, ou au retour si son relevé a plus de 10 minutes. On rouvre avec le bouton épinglé, toujours frais.
-  let hiddenAt = 0, timer = 0;
-  const away = () => { if (!hiddenAt) { hiddenAt = Date.now(); timer = setTimeout(bye, 20000); } };
-  const back = () => { clearTimeout(timer); if ((hiddenAt && Date.now() - hiddenAt > 20000) || (raw && Date.now() - SNAP > 600000)) bye(); hiddenAt = 0; };
-  document.addEventListener('visibilitychange', () => { if (document.hidden) away(); else back(); });
-  try { tg.onEvent('deactivated', away); tg.onEvent('activated', back); } catch (e) {}
-}
-{
-  const age = (Date.now() - SNAP) / 60000, old = raw && age > 20;
+function freshness() {
+  const age = (Date.now() - SNAP) / 60000;
   const ago = age < 90 ? Math.round(age) + ' min' : age < 2880 ? Math.round(age / 60) + ' h' : Math.round(age / 1440) + ' jours';
-  $('stamp').textContent = raw ? 'Relevé de ' + hm(D.stampMin) + (old ? ', il y a ' + ago : '') : 'Exemple du 7 décembre, ' + hm(D.stampMin);
+  $('stamp').textContent = raw ? 'Relevé de ' + hm(D.stampMin) + (age > 5 ? ', il y a ' + ago : '') : 'Exemple du 7 décembre, ' + hm(D.stampMin);
+  const stale = inTG && raw && age > 5;
+  $('stale').hidden = !stale;
+  if (stale) $('stale-t').textContent = `Ces valeurs datent de ${hm(D.stampMin)}, il y a ${ago}.`;
   const note = bad ? 'Le relevé reçu est illisible : voici des valeurs d\'exemple. Touche la flèche en haut à droite pour en demander un nouveau.'
     : !raw ? (inTG ? 'Valeurs d\'exemple. Touche la flèche en haut à droite pour recevoir celles de la maison.' : 'Aperçu hors de Telegram, avec un relevé d\'exemple. Les boutons ne commandent rien ici.')
-    : old ? 'Ce relevé date. Ferme l\'app et rouvre-la avec le bouton épinglé, qui est tenu à jour.'
     : !inTG ? 'Aperçu hors de Telegram : les boutons ne commandent rien ici.' : '';
   $('note').textContent = note; $('note').hidden = !note;
+}
+freshness();
+if (inTG) {
+  // Telegram garde une app « réduite » en mémoire et la ressort telle quelle : on la ferme dès qu'on la quitte,
+  // pour que le prochain appui sur « Ouvrir l'app » charge toujours le relevé du moment.
+  const away = () => { if (!BUSY) bye(); };
+  document.addEventListener('visibilitychange', () => { if (document.hidden) away(); else freshness(); });
+  try { tg.onEvent('deactivated', away); tg.onEvent('activated', freshness); } catch (e) {}
+  setInterval(freshness, 30000);
 }
 renderHome(); renderEnergy(); renderHeat(); renderCurves();
 if (tg) {
